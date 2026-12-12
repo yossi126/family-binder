@@ -18,6 +18,7 @@ var PROP_CALENDAR_ID    = 'CALENDAR_ID';       // set by the user before setup()
 var FOLDER_APPTS   = 'תורים';
 var FOLDER_GENERAL = 'כללי';
 var FOLDER_ARCHIVE = 'ארכיון';
+var FOLDER_MEDS    = 'תרופות';   // created on first photo, not by setup()
 
 /** Sheet tab names. */
 var TAB_APPTS = 'appointments';

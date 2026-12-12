@@ -26,6 +26,20 @@ function apptsFolder_()   { return folderById_(metaGet_('appts_folder_id')); }
 function generalFolder_() { return folderById_(metaGet_('general_folder_id')); }
 function archiveFolder_() { return folderById_(metaGet_('archive_folder_id')); }
 
+/**
+ * Where medication photos live. Older installs never ran setup() with this
+ * folder, so it is created under the root the first time it is needed.
+ */
+function medsFolder_() {
+  var id = str_(metaGet_('meds_folder_id'));
+  if (id) {
+    try { return folderById_(id); } catch (e) { /* removed by hand: recreate */ }
+  }
+  var folder = ensureChildFolder_(rootFolder_(), FOLDER_MEDS);
+  metaSet_('meds_folder_id', folder.getId());
+  return folder;
+}
+
 /** Folder name for an appointment: "2026-10-04 – doctor – specialty". */
 function apptFolderName_(appt) {
   var parts = [normDate_(appt.date), safeName_(appt.doctor)];

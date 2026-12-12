@@ -417,7 +417,7 @@ input,textarea{caret-color:var(--accent)}
 .app[data-view="meds"] .fab,.app[data-view="meds"] .btn-new-desktop{display:none}
 .meds-wrap{max-width:1000px;width:100%;margin-inline:auto}
 .meds-table{background:var(--sheet);border-radius:var(--r);overflow:hidden}
-.meds-row{display:grid;grid-template-columns:92px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 48px;align-items:center;min-height:60px;
+.meds-row{display:grid;grid-template-columns:92px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 92px;align-items:center;min-height:60px;
   border-top:1px solid var(--rule)}
 /* a heavier rule where the hour changes: the eye finds "what do I take now" */
 .meds-row.new-group{border-top:2px solid var(--rule-strong)}
@@ -425,6 +425,7 @@ input,textarea{caret-color:var(--accent)}
 .meds-th{min-height:40px;border-top:0;background:#E8EEF4;font-size:13px;font-weight:600;color:var(--ink-2)}
 .meds-th > span:first-child{text-align:center}
 .meds-when{align-self:stretch;display:flex;align-items:center;justify-content:center;background:#E8EEF4;font-size:18px;font-weight:700;padding-inline:6px!important;text-align:center}
+.meds-row > .meds-actions{display:flex;align-items:center;justify-content:flex-end;padding:0 4px;min-width:48px}
 .meds-name b{display:block;font-size:16px;font-weight:700}
 .meds-name small{display:block;font-size:11px;color:var(--ink-2);text-align:right;letter-spacing:.02em}
 .meds-amount{font-weight:600}
@@ -443,6 +444,24 @@ input,textarea{caret-color:var(--accent)}
 .freq .seg span{flex:1;display:grid;place-items:center;min-height:40px;border-radius:7px;font-size:14px;transition:background .2s,box-shadow .2s}
 .freq .seg input:checked + span{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
 .freq .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.field-label{font-size:12px;color:var(--ink-2);letter-spacing:.02em}
+.med-times{display:flex;flex-direction:column;gap:8px}
+.med-time{display:flex;align-items:center;gap:6px}
+.med-time input{flex:1}
+/* the last remaining hour cannot be removed, so its button is not offered */
+.med-time:only-child .iconbtn{visibility:hidden}
+.med-time-add{align-self:flex-start}
+.med-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.med-photos:empty{display:none}
+.med-photo{position:relative;margin:0;border-radius:var(--r-sm);overflow:hidden;background:var(--paper-2);aspect-ratio:4/3}
+.med-photo img{display:block;width:100%;height:100%;object-fit:contain}
+.med-photo img:not([src]){visibility:hidden}
+.med-photo .iconbtn{position:absolute;top:4px;inset-inline-end:4px;background:rgba(255,255,255,.92);min-width:36px;min-height:36px;padding:7px}
+.med-photo.failed::after{content:"התמונה לא נטענה";position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--ink-2)}
+.med-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
+.med-photo-actions[hidden]{display:none}
+.med-photo-hint{margin:0;font-size:13px;color:var(--ink-2)}
+.meds-sheet{display:none}
 .form-actions .med-delete{margin-inline-start:auto;color:var(--danger)}
 .form-actions .med-delete:hover{background:var(--danger-soft)}
 .form-actions .btn[hidden]{display:none}
@@ -453,7 +472,7 @@ input,textarea{caret-color:var(--accent)}
   .meds-row > span{padding:0 12px}
   .meds-when{grid-row:1 / span 3;font-size:16px;margin-block:-8px;padding:0 4px!important}
   .meds-name,.meds-amount,.meds-purpose{grid-column:2}
-  .meds-row .iconbtn{grid-column:3;grid-row:1 / span 3;align-self:center}
+  .meds-row > .meds-actions{grid-column:3;grid-row:1 / span 3;align-self:center;flex-direction:column;padding:0 2px}
   .meds-amount{color:var(--accent-ink)}
   .meds-purpose{font-size:13px}
 }
@@ -623,7 +642,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 @page{size:A4;margin:14mm 12mm}
 @media print{
   .topbar,.bottomnav,.fab,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
-  .meds-row .iconbtn,#medsNotesEdit,.meds-notes-empty{display:none!important}
+  .meds-actions,#medsNotesEdit,.meds-notes-empty{display:none!important}
   html,body,.app,.main,.view{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}
   .view[hidden]{display:none!important}
   .main{padding:0!important}
@@ -645,5 +664,19 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .meds-notes{padding:10px 0 0;margin-top:0;border-top:1px solid #C9D3DC;border-radius:0;break-inside:avoid}
   .meds-notes-head{display:none}
   .meds-notes p{font-size:12px;color:#1F2A37}
+  /* the photo page: printed only when asked for, always on a page of its own */
+  body.print-photos .meds-sheet{display:block;break-before:page}
+  .meds-sheet h2{font-size:20px;margin:0 0 8px}
+  .meds-sheet h3{font-size:14px;margin:12px 0 6px;padding:4px 10px;background:#E8EEF4;break-after:avoid}
+  .sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .sheet-card{break-inside:avoid;border:1px solid #C9D3DC;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:1px}
+  .sheet-photos{display:flex;gap:6px;justify-content:center;align-items:center;height:42mm;margin-bottom:6px}
+  .sheet-photos figure{margin:0;flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
+  .sheet-photos img{max-width:100%;max-height:100%;object-fit:contain}
+  .sheet-none{font-size:12px;color:#6E6E73}
+  .sheet-card b{font-size:15px}
+  .sheet-card small{font-size:9px;color:#48484A;text-align:right}
+  .sheet-card strong{font-size:13px}
+  .sheet-card span{font-size:12px;color:#48484A}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

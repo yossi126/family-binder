@@ -197,6 +197,20 @@
     saveMedications: function (items, notes) {
       return call('medications.save', { items: items, notes: notes });
     },
+    /** payload comes from prepareFile(); the server returns the whole schedule. */
+    uploadMedPhoto: function (medId, payload) {
+      return call('medications.photo.upload', {
+        medId: medId, fileName: payload.fileName, mimeType: payload.mimeType, base64: payload.base64
+      });
+    },
+    deleteMedPhoto: function (medId, photoId) {
+      return call('medications.photo.delete', { medId: medId, photoId: photoId });
+    },
+    fetchMedPhoto: function (photoId) {
+      return call('medications.photo.fetch', { photoId: photoId }).then(function (data) {
+        return base64ToBlob(data.base64, data.mime);
+      });
+    },
 
     /**
      * Pulls the file bytes back from Drive as a Blob, so a document can be

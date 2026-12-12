@@ -34,7 +34,8 @@ function doPost(e) {
   var handler = ACTIONS[action];
   if (!handler) return json_({ ok: false, error: 'unknown_action: ' + action });
 
-  var needsLock = action !== 'bootstrap';
+  // Reads take no lock, so several photos can be fetched side by side.
+  var needsLock = action !== 'bootstrap' && action !== 'medications.photo.fetch';
   var lock = null;
   try {
     if (needsLock) {
@@ -70,6 +71,9 @@ var ACTIONS = {
   'documents.delete':    actDocDelete_,
   'documents.fetch':     actDocFetch_,
   'medications.save':    actMedsSave_,
+  'medications.photo.upload': actMedPhotoUpload_,
+  'medications.photo.delete': actMedPhotoDelete_,
+  'medications.photo.fetch':  actMedPhotoFetch_,
   'migration.import':    actMigrationImport_,
   'migration.status':    actMigrationStatus_,
   'diagnose':            actDiagnose_
@@ -110,7 +114,7 @@ function actBootstrap_() {
       server_time: nowIso_(),
       // Two small JSON documents kept in the meta tab, so they travel behind
       // the PIN with everything else and never live in the public site code.
-      medications: metaJson_('medications'),
+      medications: medsForClient_(),
       timeline_periods: metaJson_('timeline_periods')
     }
   };
@@ -127,28 +131,117 @@ function metaJson_(key) {
 
 /**
  * The medication schedule is one document: the list as the user ordered it
- * plus the free-text notes printed under it. It is always saved whole — the
- * list is short, and a whole-document write cannot leave it half-updated.
+ * plus the free-text notes printed under it. A medication is one entry however
+ * many times a day it is taken, so its photos belong to it once. The list is
+ * always saved whole — it is short, and a whole-document write cannot leave it
+ * half-updated.
  */
+function medItem_(m) {
+  m = m || {};
+  var cut = function (v, n) { return str_(v).slice(0, n); };
+  // Entries saved before a medication could have several times carry `when`.
+  var rawTimes = Array.isArray(m.times) ? m.times : (str_(m.when) ? [m.when] : []);
+  var times = [];
+  rawTimes.forEach(function (t) {
+    t = cut(t, 20);
+    if (t && times.indexOf(t) < 0 && times.length < 8) times.push(t);
+  });
+  var photos = (Array.isArray(m.photos) ? m.photos : []).map(function (p) {
+    return { id: cut(p && p.id, 100), name: cut(p && p.name, 120) };
+  }).filter(function (p) { return p.id; }).slice(0, 12);
+  return {
+    id: cut(m.id, 60) || uuid_(),
+    name: cut(m.name, 120),
+    generic: cut(m.generic, 160),
+    weekly: m.weekly === true,
+    times: times,
+    // Read by site versions from before `times`; a cached old page must not
+    // show a medication with no hour.
+    when: times[0] || '',
+    amount: cut(m.amount, 160),
+    purpose: cut(m.purpose, 160),
+    photos: photos
+  };
+}
+
+/** The stored document in today's shape; an empty one when nothing is saved. */
+function medsDoc_() {
+  var doc = metaJson_('medications');
+  if (!doc || !Array.isArray(doc.items)) return { items: [], notes: '', updated_at: '' };
+  return { items: doc.items.map(medItem_), notes: str_(doc.notes), updated_at: str_(doc.updated_at) };
+}
+
+/** Always an object: its presence is how the client knows this backend has medications. */
+function medsForClient_() {
+  return medsDoc_();
+}
+
+function medsWrite_(items, notes) {
+  var doc = { items: items, notes: notes, updated_at: nowIso_() };
+  metaSet_('medications', JSON.stringify(doc));
+  return doc;
+}
+
+function medPhotoIds_(items) {
+  var ids = [];
+  items.forEach(function (m) { m.photos.forEach(function (p) { ids.push(p.id); }); });
+  return ids;
+}
+
 function actMedsSave_(req) {
   if (!Array.isArray(req.items)) throw new Error('bad_request');
   if (req.items.length > 100) throw new Error('too_many_items');
-  var cut = function (v, n) { return str_(v).slice(0, n); };
-  var items = req.items.map(function (m) {
-    m = m || {};
-    return {
-      id: cut(m.id, 60) || uuid_(),
-      name: cut(m.name, 120),
-      generic: cut(m.generic, 160),
-      weekly: m.weekly === true,
-      when: cut(m.when, 20),
-      amount: cut(m.amount, 160),
-      purpose: cut(m.purpose, 160)
-    };
-  }).filter(function (m) { return m.name; });
-  var doc = { items: items, notes: cut(req.notes, 3000), updated_at: nowIso_() };
-  metaSet_('medications', JSON.stringify(doc));
+  var before = medsDoc_();
+  var known = medPhotoIds_(before.items);
+  var items = req.items.map(medItem_).filter(function (m) { return m.name; });
+  // A save may drop photos but never introduce one: photo ids only enter the
+  // document through an upload, so the client cannot point it at other files.
+  items.forEach(function (m) {
+    m.photos = m.photos.filter(function (p) { return known.indexOf(p.id) >= 0; });
+  });
+  var kept = medPhotoIds_(items);
+  var doc = medsWrite_(items, str_(req.notes).slice(0, 3000));
+  known.forEach(function (id) {
+    if (kept.indexOf(id) < 0) { try { trashFile_(id); } catch (e) { logErr_('meds photo trash', e); } }
+  });
   return { medications: doc };
+}
+
+function medFind_(doc, medId) {
+  for (var i = 0; i < doc.items.length; i++) if (doc.items[i].id === medId) return doc.items[i];
+  throw new Error('התרופה לא נמצאה');
+}
+
+function actMedPhotoUpload_(req) {
+  var base64 = str_(req.base64);
+  if (!base64) throw new Error('לא התקבלה תמונה');
+  if (str_(req.mimeType).indexOf('image/') !== 0) throw new Error('אפשר להעלות רק תמונה');
+  var doc = medsDoc_();
+  var med = medFind_(doc, str_(req.medId));
+  if (med.photos.length >= 12) throw new Error('יותר מדי תמונות לתרופה אחת');
+  var saved = saveFile_(medsFolder_(), str_(req.fileName), str_(req.mimeType), base64);
+  med.photos.push({ id: saved.file_id, name: saved.file_name });
+  return { medications: medsWrite_(doc.items, doc.notes), photo: { id: saved.file_id } };
+}
+
+function actMedPhotoDelete_(req) {
+  var doc = medsDoc_();
+  var med = medFind_(doc, str_(req.medId));
+  var photoId = str_(req.photoId);
+  var had = med.photos.length;
+  med.photos = med.photos.filter(function (p) { return p.id !== photoId; });
+  if (med.photos.length === had) throw new Error('התמונה לא נמצאה');
+  var out = medsWrite_(doc.items, doc.notes);
+  try { trashFile_(photoId); } catch (e) { logErr_('meds photo trash', e); }
+  return { medications: out };
+}
+
+/** Bytes of one photo — only a file the schedule itself lists. */
+function actMedPhotoFetch_(req) {
+  var photoId = str_(req.photoId);
+  if (medPhotoIds_(medsDoc_().items).indexOf(photoId) < 0) throw new Error('התמונה לא נמצאה');
+  var got = readFile_(photoId);
+  return { id: photoId, mime: got.mime, base64: got.base64 };
 }
 
 // ------------------------------------------------------------- appointments

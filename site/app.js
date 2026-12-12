@@ -660,55 +660,75 @@
   // -------------------------------------------------------------- medications
 
   var WEEK_DAYS = DAYS.map(function (d) { return 'יום ' + d; });
+  var CAMERA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
-  /** Whatever the server holds, shaped into what the screen expects. */
+  /**
+   * Whatever the server holds, shaped into what the screen expects. One entry
+   * is one medication, however many times a day it is taken — so its photos
+   * are attached once. Entries saved before that carry a single `when`.
+   */
   function readMeds(doc) {
     var items = doc && Array.isArray(doc.items) ? doc.items : [];
     return {
       items: items.filter(function (m) { return m && m.name; }).map(function (m) {
+        var times = Array.isArray(m.times) ? m.times : (m.when ? [m.when] : []);
         return {
           id: String(m.id || ''), name: String(m.name), generic: String(m.generic || ''),
-          weekly: m.weekly === true, when: String(m.when || ''),
-          amount: String(m.amount || ''), purpose: String(m.purpose || '')
+          weekly: m.weekly === true,
+          times: times.map(String).filter(Boolean),
+          amount: String(m.amount || ''), purpose: String(m.purpose || ''),
+          photos: (Array.isArray(m.photos) ? m.photos : []).filter(function (p) { return p && p.id; })
+            .map(function (p) { return { id: String(p.id), name: String(p.name || '') }; })
         };
       }),
       notes: String((doc && doc.notes) || ''),
       updated_at: String((doc && doc.updated_at) || '')
     };
   }
+  function medById(id) {
+    return state.meds.items.filter(function (m) { return m.id === id; })[0] || null;
+  }
 
   /**
-   * The schedule as a table: daily medications by hour, then the weekly ones
-   * under their own heading so "once a week" can never be read as "every day".
-   * The same markup is the phone list, the desktop table and the printed page.
+   * The table is read by the hour, so a medication taken at 08:00 and 18:00
+   * gets a row in each — two rows, one entry. Order within an hour is the
+   * order the user entered.
    */
+  function medRows(weekly) {
+    var rows = [];
+    state.meds.items.forEach(function (m, i) {
+      if (m.weekly !== weekly) return;
+      (m.times.length ? m.times : ['']).forEach(function (t) { rows.push({ time: t, med: m, i: i }); });
+    });
+    var rank = function (r) { return weekly ? WEEK_DAYS.indexOf(r.time) : 0; };
+    return rows.sort(function (x, y) {
+      return (weekly ? rank(x) - rank(y) : x.time.localeCompare(y.time)) || x.i - y.i;
+    });
+  }
+
   function renderMeds() {
     if (!el.meds) return;
     var items = state.meds.items;
-    var daily = items.filter(function (m) { return !m.weekly; });
-    var weekly = items.filter(function (m) { return m.weekly; });
-    // A stable sort by hour keeps the order the user entered within one hour.
-    daily = daily.map(function (m, i) { return [m, i]; })
-      .sort(function (x, y) { return x[0].when.localeCompare(y[0].when) || x[1] - y[1]; })
-      .map(function (p) { return p[0]; });
-    weekly = weekly.map(function (m, i) { return [m, i]; })
-      .sort(function (x, y) { return WEEK_DAYS.indexOf(x[0].when) - WEEK_DAYS.indexOf(y[0].when) || x[1] - y[1]; })
-      .map(function (p) { return p[0]; });
+    var daily = medRows(false);
+    var weekly = medRows(true);
 
     var n = items.length;
     var updated = state.meds.updated_at ? ' · עודכן לאחרונה ' + fmtDate(state.meds.updated_at.slice(0, 10)) : '';
     el.medsCount.textContent = (n === 0 ? 'אין תרופות ברשימה' : n === 1 ? 'תרופה אחת' : n + ' תרופות') + updated;
 
-    var row = function (m, i, arr) {
-      var newGroup = i > 0 && arr[i - 1].when !== m.when;
+    var row = function (r, i, arr) {
+      var m = r.med;
+      var newGroup = i > 0 && arr[i - 1].time !== r.time;
       return '<div class="meds-row' + (newGroup ? ' new-group' : '') + '">' +
-        '<span class="meds-when">' + esc(m.when || '—') + '</span>' +
+        '<span class="meds-when">' + esc(r.time || '—') + '</span>' +
         '<span class="meds-name"><b>' + esc(m.name) + '</b>' +
         (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') + '</span>' +
         '<span class="meds-amount">' + esc(m.amount) + '</span>' +
         '<span class="meds-purpose">' + esc(m.purpose) + '</span>' +
+        '<span class="meds-actions">' +
+        (m.photos.length ? '<button type="button" class="iconbtn" data-med-edit="' + esc(m.id) + '" data-photos="1" aria-label="תמונות של ' + esc(m.name) + '" title="תמונות">' + CAMERA + '</button>' : '') +
         '<button type="button" class="iconbtn" data-med-edit="' + esc(m.id) + '" aria-label="עריכת ' + esc(m.name) + '" title="עריכה">' + I.edit + '</button>' +
-        '</div>';
+        '</span></div>';
     };
 
     if (!n) {
@@ -727,13 +747,47 @@
       : '<p class="meds-notes-empty">אין הערות. הערות שתכתוב כאן יודפסו בתחתית הדף.</p>';
   }
 
+  // --- photos: fetched once per session, on demand
+  var photoUrls = {};
+  function loadPhoto(id) {
+    if (!photoUrls[id]) {
+      photoUrls[id] = api.fetchMedPhoto(id).then(function (blob) { return URL.createObjectURL(blob); });
+      photoUrls[id].catch(function () { delete photoUrls[id]; });
+    }
+    return photoUrls[id];
+  }
+  function fillPhotos(root) {
+    [].slice.call(root.querySelectorAll('img[data-photo-src]')).forEach(function (img) {
+      loadPhoto(img.dataset.photoSrc).then(function (url) { img.src = url; }, function () {
+        img.closest('figure').classList.add('failed');
+      });
+    });
+  }
+  function renderMedPhotos() {
+    var m = state.medEditing ? medById(state.medEditing) : null;
+    $('#mPhotoHint').hidden = !!m;
+    $('#mPhotoActions').hidden = !m;
+    var box = $('#mPhotos');
+    box.innerHTML = m ? m.photos.map(function (p) {
+      return '<figure class="med-photo"><img alt="תמונת אריזה של ' + esc(m.name) + '" data-photo-src="' + esc(p.id) + '">' +
+        '<button type="button" class="iconbtn danger" data-photo-del="' + esc(p.id) + '" aria-label="מחיקת התמונה" title="מחיקה">' + I.trash + '</button></figure>';
+    }).join('') : '';
+    fillPhotos(box);
+  }
+
+  // --- the form
+  function timeRow(value) {
+    return '<div class="med-time"><input type="time" value="' + esc(value) + '" aria-label="שעת נטילה">' +
+      '<button type="button" class="iconbtn" data-time-del aria-label="הסרת השעה" title="הסרה">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
+  }
   function syncMedFreq() {
     var weekly = $('#mWeekly').checked;
-    $('#mTimeField').hidden = weekly;
+    $('#mTimesField').hidden = weekly;
     $('#mDayField').hidden = !weekly;
   }
 
-  function openMedForm(m) {
+  function openMedForm(m, toPhotos) {
     state.medEditing = m ? m.id : null;
     $('#dlgMedTitle').textContent = m ? 'עריכת תרופה' : 'תרופה חדשה';
     $('#mName').value = m ? m.name : '';
@@ -742,27 +796,94 @@
     $('#mPurpose').value = m ? m.purpose : '';
     $('#mWeekly').checked = !!(m && m.weekly);
     $('#mDaily').checked = !(m && m.weekly);
-    $('#mTime').value = m && !m.weekly && /^\d\d:\d\d$/.test(m.when) ? m.when : '08:00';
-    $('#mDay').value = m && m.weekly && WEEK_DAYS.indexOf(m.when) >= 0 ? m.when : WEEK_DAYS[0];
+    var times = m && !m.weekly ? m.times.filter(function (t) { return /^\d\d:\d\d$/.test(t); }) : [];
+    $('#mTimes').innerHTML = (times.length ? times : ['08:00']).map(timeRow).join('');
+    $('#mDay').value = m && m.weekly && WEEK_DAYS.indexOf(m.times[0]) >= 0 ? m.times[0] : WEEK_DAYS[0];
     $('#btnMedDelete').hidden = !m;
     syncMedFreq();
+    renderMedPhotos();
     el.dlgMed.showModal();
     el.dlgMed.focus();
+    if (toPhotos) $('#mPhotosField').scrollIntoView({ block: 'center' });
   }
 
+  /** The server's copy of the schedule becomes ours, on screen and in the cache. */
+  function adoptMeds(doc) {
+    state.meds = readMeds(doc);
+    var cached = api.store.getCache();
+    if (cached) {
+      cached.meta = cached.meta || {};
+      cached.meta.medications = doc;
+      api.store.setCache(cached);
+    }
+    renderMeds();
+  }
   /** Every change sends the whole schedule; the server's copy comes back. */
   function saveMeds(items, notes, btn, done) {
     return busy(btn, api.saveMedications(items, notes).then(function (res) {
-      state.meds = readMeds(res.medications);
-      var cached = api.store.getCache();
-      if (cached) {
-        cached.meta = cached.meta || {};
-        cached.meta.medications = res.medications;
-        api.store.setCache(cached);
-      }
-      renderMeds();
+      adoptMeds(res.medications);
       if (done) done();
     }, handleErr));
+  }
+
+  function addMedPhoto(file, btn) {
+    var medId = state.medEditing;
+    if (!file || !medId) return;
+    busy(btn, api.prepareFile(file).then(function (payload) {
+      return api.uploadMedPhoto(medId, payload);
+    }).then(function (res) {
+      adoptMeds(res.medications);
+      renderMedPhotos();
+      toast('התמונה נשמרה');
+    }, handleErr));
+  }
+
+  // --- printing
+  /**
+   * The second printed page: every medication once, with its photos. It is
+   * built only for this print, and only after every photo has arrived — a
+   * print dialog opened earlier would capture empty frames.
+   */
+  function printMedsWithPhotos(btn) {
+    var parts = [['בוקר', []], ['צהריים', []], ['ערב', []], ['פעם בשבוע בלבד', []]];
+    state.meds.items.forEach(function (m) {
+      var t = m.times[0] || '';
+      parts[m.weekly ? 3 : t < '12:00' ? 0 : t < '16:00' ? 1 : 2][1].push(m);
+    });
+    el.medsSheet.innerHTML = '<h2>סדר התרופות – תמונות האריזות</h2>' + parts.map(function (part) {
+      if (!part[1].length) return '';
+      return '<h3>' + part[0] + '</h3><div class="sheet-grid">' + part[1].map(function (m) {
+        return '<div class="sheet-card"><div class="sheet-photos">' +
+          (m.photos.length ? m.photos.map(function (p) {
+            return '<figure><img alt="" data-photo-src="' + esc(p.id) + '"></figure>';
+          }).join('') : '<span class="sheet-none">אין תמונה</span>') +
+          '</div><b>' + esc(m.name) + '</b>' +
+          (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') +
+          '<strong>' + esc(m.amount) + '</strong>' +
+          '<span>' + esc(m.times.join(' · ')) + (m.purpose ? ' · ' + esc(m.purpose) : '') + '</span></div>';
+      }).join('') + '</div>';
+    }).join('');
+
+    var imgs = [].slice.call(el.medsSheet.querySelectorAll('img[data-photo-src]'));
+    var loaded = 0;
+    var label = btn.lastChild;
+    var original = label.textContent;
+    var step = function () { label.textContent = ' טוען תמונות ' + loaded + '/' + imgs.length; };
+    if (imgs.length) step();
+    busy(btn, Promise.all(imgs.map(function (img) {
+      return loadPhoto(img.dataset.photoSrc).then(function (url) {
+        // Wait on the load event, not on decode(): decode() can stay pending
+        // for an image that is not being painted, and this sheet is hidden.
+        return new Promise(function (ready) {
+          img.onload = img.onerror = ready;
+          img.src = url;
+        });
+      }, function () { img.closest('figure').remove(); }).then(function () { loaded++; step(); });
+    })).then(function () {
+      label.textContent = original;
+      document.body.classList.add('print-photos');
+      window.print();
+    }));
   }
 
   function renderAll() {
@@ -992,10 +1113,12 @@
     });
     window.addEventListener('hashchange', applyHash);
 
-    // --- medications: add, edit, remove, notes, print
+    // --- medications: add, edit, remove, notes, photos, print
     el.viewMeds.addEventListener('click', function (e) {
       if (e.target.closest('#medsAdd')) { openMedForm(null); return; }
       if (e.target.closest('#medsPrint')) { window.print(); return; }
+      var withPhotos = e.target.closest('#medsPrintPhotos');
+      if (withPhotos) { printMedsWithPhotos(withPhotos); return; }
       if (e.target.closest('#medsNotesEdit')) {
         $('#mNotes').value = state.meds.notes;
         el.dlgMedNotes.showModal();
@@ -1003,25 +1126,46 @@
       }
       var edit = e.target.closest('[data-med-edit]');
       if (edit) {
-        var m = state.meds.items.filter(function (x) { return x.id === edit.dataset.medEdit; })[0];
-        if (m) openMedForm(m);
+        var m = medById(edit.dataset.medEdit);
+        if (m) openMedForm(m, !!edit.dataset.photos);
       }
     });
+    window.addEventListener('afterprint', function () { document.body.classList.remove('print-photos'); });
+
     $('#mDaily').addEventListener('change', syncMedFreq);
     $('#mWeekly').addEventListener('change', syncMedFreq);
+    $('#mTimeAdd').addEventListener('click', function () {
+      $('#mTimes').insertAdjacentHTML('beforeend', timeRow('18:00'));
+      $('#mTimes').lastElementChild.querySelector('input').focus();
+    });
+    $('#mTimes').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-time-del]');
+      if (del && $('#mTimes').children.length > 1) del.closest('.med-time').remove();
+    });
+
     $('#medForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var weekly = $('#mWeekly').checked;
+      var times = [];
+      if (weekly) times = [$('#mDay').value];
+      else {
+        [].slice.call($('#mTimes').querySelectorAll('input')).forEach(function (i) {
+          if (i.value && times.indexOf(i.value) < 0) times.push(i.value);
+        });
+        times.sort();
+      }
+      var current = state.medEditing ? medById(state.medEditing) : null;
       var med = {
         id: state.medEditing || '',
         name: $('#mName').value.trim(),
         generic: $('#mGeneric').value.trim(),
         weekly: weekly,
-        when: weekly ? $('#mDay').value : $('#mTime').value,
+        times: times,
         amount: $('#mAmount').value.trim(),
-        purpose: $('#mPurpose').value.trim()
+        purpose: $('#mPurpose').value.trim(),
+        photos: current ? current.photos : []
       };
-      if (!med.name) return;
+      if (!med.name || !times.length) return;
       var items = state.meds.items.slice();
       var at = items.map(function (x) { return x.id; }).indexOf(state.medEditing);
       if (state.medEditing && at >= 0) items[at] = med; else items.push(med);
@@ -1032,10 +1176,10 @@
     });
     $('#btnMedDelete').addEventListener('click', function () {
       var id = state.medEditing;
-      var m = state.meds.items.filter(function (x) { return x.id === id; })[0];
+      var m = medById(id);
       if (!m) return;
       el.dlgMed.close();
-      askConfirm('להסיר את התרופה מהרשימה?', m.name + ' תוסר מסדר התרופות ומהדף המודפס.', function () {
+      askConfirm('להסיר את התרופה מהרשימה?', m.name + ' תוסר מסדר התרופות ומהדף המודפס, יחד עם התמונות שלה.', function () {
         var items = state.meds.items.filter(function (x) { return x.id !== id; });
         return saveMeds(items, state.meds.notes, null, function () { toast('התרופה הוסרה'); });
       });
@@ -1045,6 +1189,31 @@
       saveMeds(state.meds.items, $('#mNotes').value.trim(), $('#btnMedNotesSave'), function () {
         el.dlgMedNotes.close();
         toast('ההערות נשמרו');
+      });
+    });
+
+    // The camera button asks the phone for its camera; the other one opens the
+    // photo library. On a computer both are a file picker.
+    $('#mPhotoCamera').addEventListener('click', function () { $('#mPhotoInputCam').click(); });
+    $('#mPhotoPick').addEventListener('click', function () { $('#mPhotoInputPick').click(); });
+    ['#mPhotoInputCam', '#mPhotoInputPick'].forEach(function (sel) {
+      $(sel).addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        addMedPhoto(file, sel === '#mPhotoInputCam' ? $('#mPhotoCamera') : $('#mPhotoPick'));
+      });
+    });
+    $('#mPhotos').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-photo-del]');
+      if (!del) return;
+      var medId = state.medEditing;
+      var photoId = del.dataset.photoDel;
+      askConfirm('למחוק את התמונה?', 'התמונה תוסר מהתרופה ותועבר לאשפה בדרייב.', function () {
+        return api.deleteMedPhoto(medId, photoId).then(function (res) {
+          adoptMeds(res.medications);
+          renderMedPhotos();
+          toast('התמונה נמחקה');
+        });
       });
     });
 
@@ -1549,6 +1718,7 @@
       detailEmpty: $('#detailEmpty'),
       viewAppts: $('#view-appts'), viewDocs: $('#view-docs'), viewTimeline: $('#view-timeline'),
       viewMeds: $('#view-meds'), meds: $('#meds'), medsCount: $('#medsCount'), medsNotes: $('#medsNotes'),
+      medsSheet: $('#medsSheet'),
       dlgMed: $('#dlgMed'), dlgMedNotes: $('#dlgMedNotes'),
       tl: $('#tl'), tlCount: $('#tlCount'), tlPrintNote: $('#tlPrintNote'),
       tlFilter: $('#tlFilter'), tlMenu: $('#tlMenu'), tlSide: $('#tlSide'), tlFilterLabel: $('#tlFilterLabel'),

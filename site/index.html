@@ -136,6 +136,9 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
               הדפסה או PDF
             </button>
+            <button type="button" class="btn" id="medsPrintPhotos">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <span> הדפסה עם תמונות</span></button>
             <button type="button" class="btn primary" id="medsAdd">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               הוספת תרופה
@@ -150,6 +153,7 @@
           </div>
           <div id="medsNotes"></div>
         </div>
+        <div class="meds-sheet" id="medsSheet" aria-hidden="true"></div>
       </div>
     </section>
 
@@ -249,11 +253,28 @@
           <label><input type="radio" name="mFreq" id="mWeekly"><span>פעם בשבוע</span></label>
         </div>
       </fieldset>
-      <div class="field full" id="mTimeField"><label for="mTime">באיזו שעה</label><input id="mTime" type="time"></div>
+      <div class="field full" id="mTimesField">
+        <span class="field-label" id="mTimesLabel">באילו שעות</span>
+        <div class="med-times" id="mTimes" role="group" aria-labelledby="mTimesLabel"></div>
+        <button type="button" class="btn small ghost med-time-add" id="mTimeAdd">הוספת שעה</button>
+      </div>
       <div class="field full" id="mDayField" hidden><label for="mDay">באיזה יום בשבוע</label>
         <select id="mDay"><option>יום ראשון</option><option>יום שני</option><option>יום שלישי</option><option>יום רביעי</option><option>יום חמישי</option><option>יום שישי</option><option>יום שבת</option></select></div>
       <div class="field full"><label for="mAmount">כמה לקחת</label><input id="mAmount" placeholder="טבליה אחת"></div>
       <div class="field full"><label for="mPurpose">למה משמשת</label><input id="mPurpose" placeholder="למשל: איזון לחץ דם"></div>
+      <div class="field full" id="mPhotosField">
+        <span class="field-label">תמונות האריזה</span>
+        <div class="med-photos" id="mPhotos"></div>
+        <div class="med-photo-actions" id="mPhotoActions">
+          <button type="button" class="btn" id="mPhotoCamera">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            צילום</button>
+          <button type="button" class="btn ghost" id="mPhotoPick">בחירת תמונה</button>
+        </div>
+        <p class="med-photo-hint" id="mPhotoHint" hidden>אחרי שמירת התרופה אפשר יהיה לצלם את האריזה שלה.</p>
+        <input type="file" id="mPhotoInputCam" accept="image/*" capture="environment" hidden>
+        <input type="file" id="mPhotoInputPick" accept="image/*" hidden>
+      </div>
       <div class="form-actions">
         <button type="submit" class="btn primary" id="btnMedSave">שמור</button>
         <button type="button" class="btn ghost" data-close>ביטול</button>
