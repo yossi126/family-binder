@@ -328,7 +328,7 @@ input,textarea{caret-color:var(--accent)}
 
 /* ---------- bottom nav / FAB (mobile) ---------- */
 .bottomnav{position:fixed;inset-inline:0;bottom:0;z-index:25;background:rgba(242,242,247,.78);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-top:1px solid var(--rule);
-  display:grid;grid-template-columns:1fr 1fr;padding-bottom:env(safe-area-inset-bottom,0px)}
+  display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
 .bottomnav button{border:0;background:none;padding:10px 0 8px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--ink-2)}
 .bottomnav button[aria-current="page"]{color:var(--accent-ink);font-weight:600}
 .bottomnav button[aria-current="page"] svg{color:var(--accent)}
@@ -337,6 +337,126 @@ input,textarea{caret-color:var(--accent)}
   transition:transform .35s var(--ease-out),background .2s}
 .fab:hover{background:var(--accent-ink)}
 .fab:active{transform:scale(.92);transition-duration:.08s}
+
+/* ---------- timeline view ---------- */
+.tl-wrap{max-width:900px;width:100%;margin-inline:auto}
+/* Title and toolbar never trade places: the title takes what is left, the
+   toolbar keeps its own width, and below 700px they are simply two rows. */
+.tl-head{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px}
+.tl-head > div:first-child{flex:1;min-width:0}
+.tl-print-note{display:none}
+.tl-head h2{font-size:24px;letter-spacing:-.015em}
+.tl-head p{margin:2px 0 0;color:var(--ink-2);font-size:14px}
+.tl-tools{flex:none;display:flex;align-items:center;gap:8px}
+.seg{display:flex;gap:2px;background:var(--paper-2);border-radius:9px;padding:2px}
+.seg button{border:0;background:transparent;border-radius:7px;padding:0 12px;min-height:36px;font-size:14px;color:var(--ink);white-space:nowrap;
+  transition:background .2s,box-shadow .2s}
+.seg button[aria-pressed="true"]{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
+/* specialty filter: one button that opens a checklist, so nine specialties
+   never have to fit on a line and several can be ticked at once */
+.tl-filter{position:relative}
+.tl-filter summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;
+  border-radius:var(--r-sm);background:var(--sheet);color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap;
+  -webkit-user-select:none;user-select:none;transition:background .2s,transform .35s var(--ease-out)}
+.tl-filter summary::-webkit-details-marker{display:none}
+/* a fixed width, so the label changing from "all" to a name or a count does
+   not push the sort and print controls sideways */
+.tl-filter summary{width:168px}
+.tl-filter summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:start}
+.tl-filter summary:hover{background:#FAFAFC}
+.tl-filter summary:active{transform:scale(.97);transition-duration:.08s}
+.tl-filter summary .chev{color:var(--ink-3);transition:transform .25s var(--ease-out)}
+.tl-filter[open] summary .chev{transform:rotate(180deg)}
+.tl-menu{position:absolute;z-index:15;top:calc(100% + 6px);inset-inline-start:0;min-width:260px;max-height:min(60vh,440px);overflow-y:auto;
+  background:var(--sheet);border-radius:var(--r);box-shadow:var(--shadow-3);padding:6px}
+.tl-opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:var(--r-xs);cursor:pointer}
+.tl-opt:hover{background:var(--paper)}
+.tl-opt input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.tl-opt i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--spec-line)}
+.tl-opt span{flex:1;min-width:0}
+.tl-opt small{font-size:13px;color:var(--ink-2)}
+.tl-menu-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--rule);margin-top:4px;padding-top:4px}
+.tl-menu-foot button{border:0;background:none;color:var(--accent-ink);font-weight:600;min-height:40px;padding:0 10px;border-radius:var(--r-xs)}
+.tl-menu-foot button:hover{background:var(--accent-soft)}
+.tl-menu-foot button:disabled{color:var(--ink-3);cursor:default;background:none}
+/* wide screens: the same checklist stands beside the axis instead of hiding
+   behind a button, since the margin is otherwise empty */
+.tl-side{display:none}
+.tl-side h3{font-size:13px;font-weight:600;color:var(--ink-2);padding:8px 10px 6px}
+@media (min-width:1100px){
+  .tl-wrap{max-width:1180px;display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:28px;align-items:start}
+  .tl-side{display:block;grid-row:1 / span 2;position:sticky;top:0;background:var(--sheet);border-radius:var(--r);padding:6px}
+  .tl-head,.tl{grid-column:2}
+  .tl-filter{display:none}
+}
+/* the two ends of the axis are named, so the direction of travel is never a guess */
+.tl-mark{display:flex;align-items:center;gap:10px;padding:6px 0}
+.tl-mark span{font-size:12px;font-weight:700;border-radius:999px;padding:3px 12px;white-space:nowrap;background:var(--paper-2);color:var(--ink)}
+.tl-mark i{flex:1;height:2px;border-radius:2px;background:var(--rule-strong)}
+.tl-mark.today span{background:var(--accent);color:var(--on-accent)}
+.tl-mark.today i{background:var(--accent)}
+.tl-row{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;align-items:stretch}
+.tl-rail{position:relative;display:flex;justify-content:center}
+.tl-rail::before{content:"";width:2px;background:var(--rule-strong)}
+/* a long stay widens the rail into a band for as long as it lasted */
+.tl-row.in-period .tl-rail::before{width:10px;background:hsl(28 92% 84%)}
+.tl-dot{position:absolute;top:38px;width:14px;height:14px;border-radius:50%;background:var(--spec-line);box-shadow:0 0 0 3px var(--paper)}
+.tl-card{margin:4px 0}
+.tl-docs{display:inline-flex;flex:none}
+.tl-month-head{display:flex;align-items:baseline;gap:10px;padding:22px 2px 8px}
+.tl-month-head h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.tl-month-head span{font-size:13px;color:var(--ink-2)}
+.tl-month-head small{font-size:13px;color:var(--ink-2);margin-inline-start:auto}
+.tl-period{margin:4px 0;background:hsl(28 92% 90%);color:hsl(28 80% 22%);border-radius:var(--r-sm);padding:8px 12px;font-size:14px;font-weight:600}
+
+/* ---------- medications view ---------- */
+/* hidden until the backend is known to carry the medication schedule */
+.app:not([data-meds="on"]) [data-nav="meds"]{display:none}
+.app:not([data-meds="on"]) .bottomnav{grid-template-columns:repeat(3,1fr)}
+/* "new appointment" has no business on the medication screen */
+.app[data-view="meds"] .fab,.app[data-view="meds"] .btn-new-desktop{display:none}
+.meds-wrap{max-width:1000px;width:100%;margin-inline:auto}
+.meds-table{background:var(--sheet);border-radius:var(--r);overflow:hidden}
+.meds-row{display:grid;grid-template-columns:92px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 48px;align-items:center;min-height:60px;
+  border-top:1px solid var(--rule)}
+/* a heavier rule where the hour changes: the eye finds "what do I take now" */
+.meds-row.new-group{border-top:2px solid var(--rule-strong)}
+.meds-row > span{padding:8px 14px;min-width:0}
+.meds-th{min-height:40px;border-top:0;background:#E8EEF4;font-size:13px;font-weight:600;color:var(--ink-2)}
+.meds-th > span:first-child{text-align:center}
+.meds-when{align-self:stretch;display:flex;align-items:center;justify-content:center;background:#E8EEF4;font-size:18px;font-weight:700;padding-inline:6px!important;text-align:center}
+.meds-name b{display:block;font-size:16px;font-weight:700}
+.meds-name small{display:block;font-size:11px;color:var(--ink-2);text-align:right;letter-spacing:.02em}
+.meds-amount{font-weight:600}
+.meds-purpose{color:var(--ink-2)}
+.meds-week{background:#E8EEF4;padding:10px 14px;font-weight:700;border-top:2px solid var(--rule-strong)}
+.meds-week ~ .meds-row .meds-when{font-size:15px}
+.meds-notes{background:var(--sheet);border-radius:var(--r);padding:12px 16px 14px;margin-top:16px}
+.meds-notes-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.meds-notes-head h3{font-size:15px;font-weight:700}
+.meds-notes p{margin:4px 0 0;color:var(--ink-2)}
+.meds-notes .meds-notes-empty{color:var(--ink-2);font-size:14px}
+.freq{border:0;margin:0;padding:0;min-width:0}
+.freq legend{font-size:12px;color:var(--ink-2);letter-spacing:.02em;padding:0;margin-bottom:5px}
+.freq .seg label{flex:1;display:flex;position:relative}
+.freq .seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.freq .seg span{flex:1;display:grid;place-items:center;min-height:40px;border-radius:7px;font-size:14px;transition:background .2s,box-shadow .2s}
+.freq .seg input:checked + span{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
+.freq .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.form-actions .med-delete{margin-inline-start:auto;color:var(--danger)}
+.form-actions .med-delete:hover{background:var(--danger-soft)}
+.form-actions .btn[hidden]{display:none}
+@media screen and (max-width:700px){
+  /* the table becomes a list: the hour on the side, the three facts stacked */
+  .meds-th{display:none}
+  .meds-row{grid-template-columns:64px minmax(0,1fr) 44px;align-items:start;padding-block:8px}
+  .meds-row > span{padding:0 12px}
+  .meds-when{grid-row:1 / span 3;font-size:16px;margin-block:-8px;padding:0 4px!important}
+  .meds-name,.meds-amount,.meds-purpose{grid-column:2}
+  .meds-row .iconbtn{grid-column:3;grid-row:1 / span 3;align-self:center}
+  .meds-amount{color:var(--accent-ink)}
+  .meds-purpose{font-size:13px}
+}
 
 /* ---------- docs view ---------- */
 .docs-wrap{max-width:900px;margin-inline:auto}
@@ -473,10 +593,16 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .detail-body{padding:8px 20px 28px}
   .detail-body .panel{border:0;border-top:1px solid var(--rule);border-radius:0}
   .detail-body .panel:first-child{border-top:0}
+  #view-timeline,#view-meds{overflow-y:auto;scrollbar-width:none}
+  #view-timeline::-webkit-scrollbar,#view-meds::-webkit-scrollbar{display:none}
   .docs-wrap{flex:1;min-height:0;display:flex;flex-direction:column}
   .docs-wrap .panel{flex:1;min-height:0;overflow-y:auto}
   .toast{bottom:28px}
   dialog{border-radius:var(--r);width:min(560px,92vw);margin:auto}
+}
+@media screen and (max-width:700px){
+  .tl-head{flex-direction:column;align-items:stretch}
+  .tl-tools{flex-wrap:wrap}
 }
 @media (max-width:899px){
   .detail-empty{display:none}
@@ -491,4 +617,33 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 @media (prefers-reduced-motion:reduce){
   .detail-panel,.toast span,.progress i,.btn,.card,.fab,.cal-day{transition:none}
   .skeleton i,.btn[aria-busy="true"]::after,.iconbtn[aria-busy="true"]::after{animation:none}
+}
+
+/* ---------- print: the timeline or the medication schedule as a clean page ---------- */
+@page{size:A4;margin:14mm 12mm}
+@media print{
+  .topbar,.bottomnav,.fab,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
+  .meds-row .iconbtn,#medsNotesEdit,.meds-notes-empty{display:none!important}
+  html,body,.app,.main,.view{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}
+  .view[hidden]{display:none!important}
+  .main{padding:0!important}
+  .tl-wrap{max-width:none;display:block}
+  .tl-print-note{display:block;margin:2px 0 0;font-size:14px}
+  .tl-print-note:empty{display:none}
+  .tl-row{break-inside:avoid}
+  .tl-month{break-after:avoid}
+  .tl-card{box-shadow:inset 0 0 0 1px var(--rule-strong)}
+  .tl-dot{box-shadow:0 0 0 3px #fff}
+  .meds-wrap{max-width:none}
+  .meds-table{border-radius:0}
+  .meds-row{grid-template-columns:78px minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr);min-height:44px;break-inside:avoid;border-top:1px solid #C9D3DC}
+  .meds-row.new-group{border-top:2px solid #8FA0B0}
+  .meds-row > span{padding:5px 10px}
+  .meds-name b{font-size:15px}
+  .meds-amount,.meds-purpose{font-size:13px}
+  .meds-week{break-after:avoid}
+  .meds-notes{padding:10px 0 0;margin-top:0;border-top:1px solid #C9D3DC;border-radius:0;break-inside:avoid}
+  .meds-notes-head{display:none}
+  .meds-notes p{font-size:12px;color:#1F2A37}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

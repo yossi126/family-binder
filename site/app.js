@@ -108,6 +108,14 @@
     notes: [],
     month: '',          // 'YYYY-MM' on screen; set to the current month below
     day: null,          // a day picked in the calendar narrows the list to it
+    periods: [],        // long stays drawn as a band on the timeline
+    meds: { items: [], notes: '', updated_at: '' },   // the medication schedule
+    medEditing: null,   // id of the medication in the form, or null for a new one
+    tlAsc: false,       // timeline order: newest first unless set
+    backTo: null,       // 'timeline' while an appointment was opened from it
+    tlScroll: null,     // where the timeline was scrolled to when it was left
+    tlSig: null,        // which specialties the filter lists were last built for
+    tlSpecs: [],        // timeline filter: the picked specialties; empty shows all
     q: '',
     selected: null,
     view: 'appts',
@@ -423,7 +431,7 @@
 
     el.detailContent.innerHTML =
       '<div class="detail-head">' +
-        '<button type="button" class="iconbtn back" data-act="back" aria-label="חזרה">' + I.back + '<span class="back-label">חזרה ללוח</span></button>' +
+        '<button type="button" class="iconbtn back" data-act="back" aria-label="חזרה">' + I.back + '<span class="back-label">' + (state.backTo === 'timeline' ? 'חזרה לציר הזמן' : 'חזרה ללוח') + '</span></button>' +
         '<div class="grow"><div style="font-weight:700">' + esc(a.doctor) + '</div>' +
         '<div class="sub">' + when + '</div></div>' +
         '<button type="button" class="iconbtn" data-act="edit" aria-label="עריכה" title="עריכה">' + I.edit + '</button>' +
@@ -516,11 +524,254 @@
     '</div>';
   }
 
+  // ---------------------------------------------------------------- timeline
+
+  /**
+   * Long stays (a hospital admission, rehabilitation) are not appointments, so
+   * they arrive separately: a JSON list of {from, to, label} kept in the
+   * sheet's meta tab. Anything malformed is dropped rather than drawn wrong.
+   */
+  function readPeriods(raw) {
+    var list = raw;
+    if (typeof raw === 'string') {
+      try { list = JSON.parse(raw); } catch (e) { list = []; }
+    }
+    if (!Array.isArray(list)) return [];
+    var isoRe = /^\d{4}-\d{2}-\d{2}$/;
+    return list.filter(function (p) {
+      return p && isoRe.test(p.from) && isoRe.test(p.to) && p.from <= p.to;
+    }).map(function (p) {
+      return { from: p.from, to: p.to, label: String(p.label || 'אשפוז') };
+    });
+  }
+  function periodOf(date) {
+    for (var i = 0; i < state.periods.length; i++) {
+      if (date >= state.periods[i].from && date <= state.periods[i].to) return i;
+    }
+    return -1;
+  }
+  function shortDate(s) {
+    var d = parseISO(s);
+    return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+  }
+  var NO_SPEC = 'ללא תחום';
+
+  /**
+   * Everything that already happened, on one scrolling axis: no paging, so the
+   * whole history is in front of the eyes at once. Each row leads with the
+   * specialty, because the question the screen answers is "what was treated".
+   */
+  function renderTimeline() {
+    if (!el.tl) return;
+    var past = state.appointments.filter(function (a) { return dayDiff(a.date) < 0; });
+    var names = [];
+    past.forEach(function (a) {
+      var n = a.specialty || NO_SPEC;
+      if (names.indexOf(n) < 0) names.push(n);
+    });
+    names.sort(function (x, y) { return x.localeCompare(y, 'he'); });
+    state.tlSpecs = state.tlSpecs.filter(function (n) { return names.indexOf(n) >= 0; });
+    var picked = state.tlSpecs;
+
+    var counts = {};
+    past.forEach(function (a) { var n = a.specialty || NO_SPEC; counts[n] = (counts[n] || 0) + 1; });
+    el.tlFilterLabel.textContent = picked.length === 0 ? 'כל התחומים' : picked.length === 1 ? picked[0] : picked.length + ' תחומים';
+    // The checklist exists twice: in the dropdown (narrow screens) and as a
+    // side panel (wide screens). Both are rebuilt only when the specialties
+    // themselves change; a tick only syncs the boxes, so focus is never lost.
+    var sig = names.map(function (n) { return n + ':' + counts[n]; }).join('|');
+    if (sig !== state.tlSig) {
+      state.tlSig = sig;
+      var opts = names.map(function (n) {
+        return '<label class="tl-opt"' + specStyle(n === NO_SPEC ? '' : n) + '><input type="checkbox" value="' + esc(n) + '">' +
+          '<i></i><span>' + esc(n) + '</span><small>' + counts[n] + '</small></label>';
+      }).join('') + '<div class="tl-menu-foot"><button type="button" data-tl-clear>הצג הכול</button></div>';
+      el.tlMenu.innerHTML = opts;
+      el.tlSide.innerHTML = '<h3>תחומים</h3>' + opts;
+    }
+    el.viewTimeline.querySelectorAll('.tl-opt input').forEach(function (i) {
+      i.checked = picked.indexOf(i.value) >= 0;
+    });
+    el.viewTimeline.querySelectorAll('[data-tl-clear]').forEach(function (b) { b.disabled = picked.length === 0; });
+    document.querySelectorAll('[data-tl-sort]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String((b.dataset.tlSort === 'asc') === state.tlAsc));
+    });
+
+    var list = past.filter(function (a) {
+      return !picked.length || picked.indexOf(a.specialty || NO_SPEC) >= 0;
+    });
+    list.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+    var oldest = list[0];
+    if (!state.tlAsc) list.reverse();
+
+    // Kept short and of near-constant length: a line that grew with every
+    // ticked specialty pushed the toolbar onto another row mid-click.
+    el.tlCount.textContent = (list.length === 1 ? 'אירוע אחד' : list.length + ' אירועים') +
+      ' · ' + (state.tlAsc ? 'מהישן לחדש' : 'מהחדש לישן');
+    // The printed page has no toolbar, so it spells the filter out instead.
+    el.tlPrintNote.textContent = picked.length ? 'מוצגים התחומים: ' + picked.join(', ') : '';
+
+    if (!list.length) {
+      el.tl.innerHTML = '<div class="empty"><strong>עוד אין מה להציג</strong>תורים שעברו יופיעו כאן</div>';
+      return;
+    }
+
+    var todayMark = '<div class="tl-mark today"><span>היום · ' + shortDate(iso(today)) + '</span><i></i></div>';
+    var od = parseISO(oldest.date);
+    var startMark = '<div class="tl-mark"><span>תחילת הציר · ' + MONTHS[od.getMonth()] + ' ' + od.getFullYear() + '</span><i></i></div>';
+
+    var html = state.tlAsc ? startMark : todayMark;
+    var curMonth = null;
+    list.forEach(function (a, i) {
+      var p = periodOf(a.date);
+      var prevP = i > 0 ? periodOf(list[i - 1].date) : -1;
+      var key = String(a.date).slice(0, 7);
+      if (key !== curMonth) {
+        curMonth = key;
+        var d0 = parseISO(a.date);
+        var ago = (today.getFullYear() - d0.getFullYear()) * 12 + today.getMonth() - d0.getMonth();
+        var rel = ago === 0 ? 'החודש' : ago === 1 ? 'לפני חודש' : ago === 2 ? 'לפני חודשיים' :
+          ago < 12 ? 'לפני ' + ago + ' חודשים' : ago < 24 ? 'לפני שנה ויותר' : 'לפני ' + Math.floor(ago / 12) + ' שנים';
+        var inMonth = list.filter(function (x) { return String(x.date).slice(0, 7) === key; }).length;
+        html += '<div class="tl-row tl-month' + (p >= 0 && p === prevP ? ' in-period' : '') + '"><span class="tl-rail"></span>' +
+          '<div class="tl-month-head"><h3>' + monthName(key) + '</h3><span>' + rel + '</span>' +
+          '<small>' + (inMonth === 1 ? 'אירוע אחד' : inMonth + ' אירועים') + '</small></div></div>';
+      }
+      if (p >= 0 && p !== prevP) {
+        var per = state.periods[p];
+        html += '<div class="tl-row in-period"><span class="tl-rail"></span><div class="tl-period">' +
+          esc(per.label) + ' · ' + shortDate(per.from) + ' עד ' + shortDate(per.to) + '</div></div>';
+      }
+      var d = parseISO(a.date);
+      var hasDocs = docsFor(a.id).some(function (x) { return x.status !== 'missing'; });
+      var sub = [a.specialty ? a.doctor : '', a.location].filter(Boolean).map(esc).join(' · ');
+      html += '<div class="tl-row' + (p >= 0 ? ' in-period' : '') + '"><span class="tl-rail"><i class="tl-dot"' + specStyle(a.specialty) + '></i></span>' +
+        '<button type="button" class="card tl-card" data-id="' + esc(a.id) + '"' + specStyle(a.specialty) + '>' +
+        '<span class="date-block"><span class="day">' + d.getDate() + '</span><span class="wd">' + DAYS[d.getDay()] + '</span></span>' +
+        '<span class="card-body"><span class="title" style="display:block">' + esc(a.specialty || a.doctor) + '</span>' +
+        '<span class="meta"><span style="overflow:hidden;text-overflow:ellipsis">' + (sub || '—') + '</span>' +
+        (hasDocs ? '<span class="tl-docs" role="img" aria-label="יש מסמכים">' + I.doc + '</span>' : '') + '</span></span>' +
+        '<span class="chev">' + I.chev + '</span></button></div>';
+    });
+    html += state.tlAsc ? todayMark : startMark;
+    el.tl.innerHTML = html;
+  }
+
+  // -------------------------------------------------------------- medications
+
+  var WEEK_DAYS = DAYS.map(function (d) { return 'יום ' + d; });
+
+  /** Whatever the server holds, shaped into what the screen expects. */
+  function readMeds(doc) {
+    var items = doc && Array.isArray(doc.items) ? doc.items : [];
+    return {
+      items: items.filter(function (m) { return m && m.name; }).map(function (m) {
+        return {
+          id: String(m.id || ''), name: String(m.name), generic: String(m.generic || ''),
+          weekly: m.weekly === true, when: String(m.when || ''),
+          amount: String(m.amount || ''), purpose: String(m.purpose || '')
+        };
+      }),
+      notes: String((doc && doc.notes) || ''),
+      updated_at: String((doc && doc.updated_at) || '')
+    };
+  }
+
+  /**
+   * The schedule as a table: daily medications by hour, then the weekly ones
+   * under their own heading so "once a week" can never be read as "every day".
+   * The same markup is the phone list, the desktop table and the printed page.
+   */
+  function renderMeds() {
+    if (!el.meds) return;
+    var items = state.meds.items;
+    var daily = items.filter(function (m) { return !m.weekly; });
+    var weekly = items.filter(function (m) { return m.weekly; });
+    // A stable sort by hour keeps the order the user entered within one hour.
+    daily = daily.map(function (m, i) { return [m, i]; })
+      .sort(function (x, y) { return x[0].when.localeCompare(y[0].when) || x[1] - y[1]; })
+      .map(function (p) { return p[0]; });
+    weekly = weekly.map(function (m, i) { return [m, i]; })
+      .sort(function (x, y) { return WEEK_DAYS.indexOf(x[0].when) - WEEK_DAYS.indexOf(y[0].when) || x[1] - y[1]; })
+      .map(function (p) { return p[0]; });
+
+    var n = items.length;
+    var updated = state.meds.updated_at ? ' · עודכן לאחרונה ' + fmtDate(state.meds.updated_at.slice(0, 10)) : '';
+    el.medsCount.textContent = (n === 0 ? 'אין תרופות ברשימה' : n === 1 ? 'תרופה אחת' : n + ' תרופות') + updated;
+
+    var row = function (m, i, arr) {
+      var newGroup = i > 0 && arr[i - 1].when !== m.when;
+      return '<div class="meds-row' + (newGroup ? ' new-group' : '') + '">' +
+        '<span class="meds-when">' + esc(m.when || '—') + '</span>' +
+        '<span class="meds-name"><b>' + esc(m.name) + '</b>' +
+        (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') + '</span>' +
+        '<span class="meds-amount">' + esc(m.amount) + '</span>' +
+        '<span class="meds-purpose">' + esc(m.purpose) + '</span>' +
+        '<button type="button" class="iconbtn" data-med-edit="' + esc(m.id) + '" aria-label="עריכת ' + esc(m.name) + '" title="עריכה">' + I.edit + '</button>' +
+        '</div>';
+    };
+
+    if (!n) {
+      el.meds.innerHTML = '<div class="empty"><strong>עוד אין תרופות ברשימה</strong>לחץ על "הוספת תרופה" כדי להתחיל</div>';
+    } else {
+      el.meds.innerHTML = '<div class="meds-table">' +
+        '<div class="meds-row meds-th"><span>מתי</span><span>התרופה</span><span>כמה לקחת</span><span>למה משמשת</span><span></span></div>' +
+        daily.map(row).join('') +
+        (weekly.length ? '<div class="meds-week">פעם בשבוע בלבד, לא בכל יום</div>' + weekly.map(row).join('') : '') +
+        '</div>';
+    }
+
+    var notes = state.meds.notes.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    el.medsNotes.innerHTML = notes.length
+      ? notes.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('')
+      : '<p class="meds-notes-empty">אין הערות. הערות שתכתוב כאן יודפסו בתחתית הדף.</p>';
+  }
+
+  function syncMedFreq() {
+    var weekly = $('#mWeekly').checked;
+    $('#mTimeField').hidden = weekly;
+    $('#mDayField').hidden = !weekly;
+  }
+
+  function openMedForm(m) {
+    state.medEditing = m ? m.id : null;
+    $('#dlgMedTitle').textContent = m ? 'עריכת תרופה' : 'תרופה חדשה';
+    $('#mName').value = m ? m.name : '';
+    $('#mGeneric').value = m ? m.generic : '';
+    $('#mAmount').value = m ? m.amount : '';
+    $('#mPurpose').value = m ? m.purpose : '';
+    $('#mWeekly').checked = !!(m && m.weekly);
+    $('#mDaily').checked = !(m && m.weekly);
+    $('#mTime').value = m && !m.weekly && /^\d\d:\d\d$/.test(m.when) ? m.when : '08:00';
+    $('#mDay').value = m && m.weekly && WEEK_DAYS.indexOf(m.when) >= 0 ? m.when : WEEK_DAYS[0];
+    $('#btnMedDelete').hidden = !m;
+    syncMedFreq();
+    el.dlgMed.showModal();
+    el.dlgMed.focus();
+  }
+
+  /** Every change sends the whole schedule; the server's copy comes back. */
+  function saveMeds(items, notes, btn, done) {
+    return busy(btn, api.saveMedications(items, notes).then(function (res) {
+      state.meds = readMeds(res.medications);
+      var cached = api.store.getCache();
+      if (cached) {
+        cached.meta = cached.meta || {};
+        cached.meta.medications = res.medications;
+        api.store.setCache(cached);
+      }
+      renderMeds();
+      if (done) done();
+    }, handleErr));
+  }
+
   function renderAll() {
     renderAgenda();
     renderDetail();
     renderSummary();
     if (state.view === 'docs') renderGeneralDocs();
+    if (state.view === 'timeline') renderTimeline();
+    if (state.view === 'meds') renderMeds();
   }
 
   // ---------------------------------------------------------------- routing
@@ -537,12 +788,30 @@
       showView('appts', true);
     } else if (h === '#/docs') {
       state.selected = null;
+      state.backTo = null;
+      state.tlScroll = null;
       showView('docs', true);
+    } else if (h === '#/meds') {
+      state.selected = null;
+      state.backTo = null;
+      state.tlScroll = null;
+      showView('meds', true);
+    } else if (h === '#/timeline') {
+      state.selected = null;
+      state.backTo = null;
+      showView('timeline', true);
     } else {
       state.selected = null;
+      state.backTo = null;
+      state.tlScroll = null;
       showView('appts', true);
     }
     renderAll();
+    if (state.view === 'timeline' && state.tlScroll) {
+      el.viewTimeline.scrollTop = state.tlScroll.box;
+      window.scrollTo(0, state.tlScroll.page);
+      state.tlScroll = null;
+    }
   }
 
   function goto(hash) {
@@ -554,8 +823,14 @@
     state.view = v;
     el.viewAppts.hidden = v !== 'appts';
     el.viewDocs.hidden = v !== 'docs';
+    el.viewTimeline.hidden = v !== 'timeline';
+    el.viewMeds.hidden = v !== 'meds';
+    // lets the stylesheet drop controls that do not belong to a screen
+    el.app.dataset.view = v;
     document.querySelectorAll('[data-nav]').forEach(function (b) {
-      b.setAttribute('aria-current', b.dataset.nav === v ? 'page' : 'false');
+      // an appointment opened from the timeline still belongs to that tab
+      var cur = (v === 'appts' && state.backTo === 'timeline') ? 'timeline' : v;
+      b.setAttribute('aria-current', b.dataset.nav === cur ? 'page' : 'false');
     });
     if (!skipRender) renderAll();
     else if (v === 'docs') renderGeneralDocs();
@@ -572,6 +847,11 @@
     });
     state.documents = data.documents || [];
     state.notes = data.notes || [];
+    state.periods = readPeriods(data.meta && data.meta.timeline_periods);
+    state.meds = readMeds(data.meta && data.meta.medications);
+    // A backend that predates the medication schedule does not send the key at
+    // all; the tab stays hidden until it does, so the two can deploy in any order.
+    if (el.app) el.app.dataset.meds = (data.meta && 'medications' in data.meta) ? 'on' : 'off';
   }
 
   function refresh(showBanner) {
@@ -707,10 +987,103 @@
     // --- navigation
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       b.addEventListener('click', function () {
-        goto(b.dataset.nav === 'docs' ? '#/docs' : '#/');
+        goto({ docs: '#/docs', timeline: '#/timeline', meds: '#/meds' }[b.dataset.nav] || '#/');
       });
     });
     window.addEventListener('hashchange', applyHash);
+
+    // --- medications: add, edit, remove, notes, print
+    el.viewMeds.addEventListener('click', function (e) {
+      if (e.target.closest('#medsAdd')) { openMedForm(null); return; }
+      if (e.target.closest('#medsPrint')) { window.print(); return; }
+      if (e.target.closest('#medsNotesEdit')) {
+        $('#mNotes').value = state.meds.notes;
+        el.dlgMedNotes.showModal();
+        return;
+      }
+      var edit = e.target.closest('[data-med-edit]');
+      if (edit) {
+        var m = state.meds.items.filter(function (x) { return x.id === edit.dataset.medEdit; })[0];
+        if (m) openMedForm(m);
+      }
+    });
+    $('#mDaily').addEventListener('change', syncMedFreq);
+    $('#mWeekly').addEventListener('change', syncMedFreq);
+    $('#medForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var weekly = $('#mWeekly').checked;
+      var med = {
+        id: state.medEditing || '',
+        name: $('#mName').value.trim(),
+        generic: $('#mGeneric').value.trim(),
+        weekly: weekly,
+        when: weekly ? $('#mDay').value : $('#mTime').value,
+        amount: $('#mAmount').value.trim(),
+        purpose: $('#mPurpose').value.trim()
+      };
+      if (!med.name) return;
+      var items = state.meds.items.slice();
+      var at = items.map(function (x) { return x.id; }).indexOf(state.medEditing);
+      if (state.medEditing && at >= 0) items[at] = med; else items.push(med);
+      saveMeds(items, state.meds.notes, $('#btnMedSave'), function () {
+        el.dlgMed.close();
+        toast('סדר התרופות עודכן');
+      });
+    });
+    $('#btnMedDelete').addEventListener('click', function () {
+      var id = state.medEditing;
+      var m = state.meds.items.filter(function (x) { return x.id === id; })[0];
+      if (!m) return;
+      el.dlgMed.close();
+      askConfirm('להסיר את התרופה מהרשימה?', m.name + ' תוסר מסדר התרופות ומהדף המודפס.', function () {
+        var items = state.meds.items.filter(function (x) { return x.id !== id; });
+        return saveMeds(items, state.meds.notes, null, function () { toast('התרופה הוסרה'); });
+      });
+    });
+    $('#medNotesForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      saveMeds(state.meds.items, $('#mNotes').value.trim(), $('#btnMedNotesSave'), function () {
+        el.dlgMedNotes.close();
+        toast('ההערות נשמרו');
+      });
+    });
+
+    // --- timeline: order, specialty filter, print, and opening an appointment
+    el.viewTimeline.addEventListener('click', function (e) {
+      var sort = e.target.closest('[data-tl-sort]');
+      if (sort) { state.tlAsc = sort.dataset.tlSort === 'asc'; renderTimeline(); return; }
+      if (e.target.closest('[data-tl-clear]')) {
+        state.tlSpecs = [];
+        renderTimeline();
+        return;
+      }
+      if (e.target.closest('#tlPrint')) { window.print(); return; }
+      var card = e.target.closest('.tl-card');
+      if (card) {
+        var a = byId(card.dataset.id);
+        if (a) showMonth(String(a.date).slice(0, 7));
+        // Remember where the user came from, so "back" returns to the same
+        // spot on the timeline instead of dropping them on the calendar.
+        state.backTo = 'timeline';
+        state.tlScroll = { box: el.viewTimeline.scrollTop, page: window.scrollY };
+        goto('#/appt/' + encodeURIComponent(card.dataset.id));
+      }
+    });
+
+    // Several specialties can be ticked at once; none ticked shows everything.
+    el.viewTimeline.addEventListener('change', function (e) {
+      if (!e.target.matches('.tl-opt input')) return;
+      var at = state.tlSpecs.indexOf(e.target.value);
+      if (e.target.checked && at < 0) state.tlSpecs.push(e.target.value);
+      if (!e.target.checked && at >= 0) state.tlSpecs.splice(at, 1);
+      renderTimeline();
+    });
+    document.addEventListener('click', function (e) {
+      if (el.tlFilter.open && !el.tlFilter.contains(e.target)) el.tlFilter.open = false;
+    });
+    el.tlFilter.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && el.tlFilter.open) { el.tlFilter.open = false; el.tlFilter.querySelector('summary').focus(); }
+    });
 
     // --- month stepper, calendar and search
     el.viewAppts.addEventListener('click', function (e) {
@@ -742,7 +1115,7 @@
       var a = byId(state.selected);
       var act = btn.dataset.act;
 
-      if (act === 'back') { goto('#/'); return; }
+      if (act === 'back') { goto(state.backTo === 'timeline' ? '#/timeline' : '#/'); return; }
       if (!a) return;
 
       switch (act) {
@@ -926,7 +1299,7 @@
     document.querySelectorAll('[data-close]').forEach(function (b) {
       b.addEventListener('click', function () { b.closest('dialog').close(); });
     });
-    [el.dlgForm, el.dlgConfirm].forEach(function (d) {
+    [el.dlgForm, el.dlgConfirm, el.dlgMed, el.dlgMedNotes].forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     });
 
@@ -1174,7 +1547,11 @@
       gate: $('#gate'), gateForm: $('#gateForm'), gatePin: $('#gatePin'), gateErr: $('#gateErr'),
       app: $('#app'), agenda: $('#agenda'), detail: $('#detail'), detailContent: $('#detailContent'),
       detailEmpty: $('#detailEmpty'),
-      viewAppts: $('#view-appts'), viewDocs: $('#view-docs'),
+      viewAppts: $('#view-appts'), viewDocs: $('#view-docs'), viewTimeline: $('#view-timeline'),
+      viewMeds: $('#view-meds'), meds: $('#meds'), medsCount: $('#medsCount'), medsNotes: $('#medsNotes'),
+      dlgMed: $('#dlgMed'), dlgMedNotes: $('#dlgMedNotes'),
+      tl: $('#tl'), tlCount: $('#tlCount'), tlPrintNote: $('#tlPrintNote'),
+      tlFilter: $('#tlFilter'), tlMenu: $('#tlMenu'), tlSide: $('#tlSide'), tlFilterLabel: $('#tlFilterLabel'),
       generalDocs: $('#generalDocs'), q: $('#q'), qDocs: $('#qDocs'),
       dlgForm: $('#dlgForm'), dlgConfirm: $('#dlgConfirm'), form: $('#form'),
       fileInput: $('#fileInput'), toast: $('#toast'),

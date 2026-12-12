@@ -41,6 +41,8 @@
     </button>
     <nav class="nav-desktop" aria-label="ניווט">
       <button type="button" data-nav="appts" aria-current="page">תורים</button>
+      <button type="button" data-nav="timeline">ציר זמן</button>
+      <button type="button" data-nav="meds">תרופות</button>
       <button type="button" data-nav="docs">מסמכים כלליים</button>
     </nav>
     <span class="spacer"></span>
@@ -88,6 +90,69 @@
       </div>
     </section>
 
+    <!-- ===== timeline view ===== -->
+    <section class="view" id="view-timeline" hidden>
+      <div class="tl-wrap">
+        <aside class="tl-side" id="tlSide" aria-label="סינון לפי תחום"></aside>
+        <div class="tl-head">
+          <div>
+            <h2>ציר זמן</h2>
+            <p id="tlCount"></p>
+            <p class="tl-print-note" id="tlPrintNote"></p>
+          </div>
+          <div class="tl-tools">
+            <details class="tl-filter" id="tlFilter">
+              <summary aria-label="סינון לפי תחום">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                <span id="tlFilterLabel">כל התחומים</span>
+                <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="tl-menu" id="tlMenu" role="group" aria-label="תחומים"></div>
+            </details>
+            <div class="seg" role="group" aria-label="סדר">
+              <button type="button" data-tl-sort="desc" aria-pressed="true">מהחדש לישן</button>
+              <button type="button" data-tl-sort="asc" aria-pressed="false">מהישן לחדש</button>
+            </div>
+            <button type="button" class="btn" id="tlPrint">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+              הדפסה
+            </button>
+          </div>
+        </div>
+        <div class="tl" id="tl"></div>
+      </div>
+    </section>
+
+    <!-- ===== medications view ===== -->
+    <section class="view" id="view-meds" hidden>
+      <div class="meds-wrap">
+        <div class="tl-head">
+          <div>
+            <h2>סדר התרופות</h2>
+            <p id="medsCount"></p>
+          </div>
+          <div class="tl-tools">
+            <button type="button" class="btn" id="medsPrint">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+              הדפסה או PDF
+            </button>
+            <button type="button" class="btn primary" id="medsAdd">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              הוספת תרופה
+            </button>
+          </div>
+        </div>
+        <div id="meds"></div>
+        <div class="meds-notes">
+          <div class="meds-notes-head">
+            <h3>הערות לדף</h3>
+            <button type="button" class="btn small ghost" id="medsNotesEdit">עריכה</button>
+          </div>
+          <div id="medsNotes"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== general documents view ===== -->
     <section class="view" id="view-docs" hidden>
       <div class="docs-wrap">
@@ -118,6 +183,14 @@
     <button type="button" data-nav="appts" aria-current="page">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
       תורים
+    </button>
+    <button type="button" data-nav="timeline">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><circle cx="12" cy="7" r="2" fill="currentColor"/><circle cx="12" cy="16" r="2" fill="currentColor"/><path d="M16 7h4M4 16h4"/></svg>
+      ציר זמן
+    </button>
+    <button type="button" data-nav="meds">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="m8.5 8.5 7 7"/></svg>
+      תרופות
     </button>
     <button type="button" data-nav="docs">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
@@ -159,6 +232,50 @@
     </form>
   </dialog>
 
+  <dialog id="dlgMed">
+    <div class="dlg-head">
+      <h3 id="dlgMedTitle">תרופה חדשה</h3>
+      <button type="button" class="iconbtn" data-close aria-label="סגור">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form class="form" id="medForm">
+      <div class="field full"><label for="mName">שם התרופה</label><input id="mName" required placeholder="שם התרופה והמינון"></div>
+      <div class="field full"><label for="mGeneric">שם באנגלית</label><input id="mGeneric" dir="ltr" placeholder="BRAND (GENERIC)"></div>
+      <fieldset class="freq full">
+        <legend>כמה פעמים לוקחים</legend>
+        <div class="seg">
+          <label><input type="radio" name="mFreq" id="mDaily" checked><span>כל יום</span></label>
+          <label><input type="radio" name="mFreq" id="mWeekly"><span>פעם בשבוע</span></label>
+        </div>
+      </fieldset>
+      <div class="field full" id="mTimeField"><label for="mTime">באיזו שעה</label><input id="mTime" type="time"></div>
+      <div class="field full" id="mDayField" hidden><label for="mDay">באיזה יום בשבוע</label>
+        <select id="mDay"><option>יום ראשון</option><option>יום שני</option><option>יום שלישי</option><option>יום רביעי</option><option>יום חמישי</option><option>יום שישי</option><option>יום שבת</option></select></div>
+      <div class="field full"><label for="mAmount">כמה לקחת</label><input id="mAmount" placeholder="טבליה אחת"></div>
+      <div class="field full"><label for="mPurpose">למה משמשת</label><input id="mPurpose" placeholder="למשל: איזון לחץ דם"></div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="btnMedSave">שמור</button>
+        <button type="button" class="btn ghost" data-close>ביטול</button>
+        <button type="button" class="btn ghost med-delete" id="btnMedDelete" hidden>הסרה מהרשימה</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dlgMedNotes">
+    <div class="dlg-head">
+      <h3>הערות לדף</h3>
+      <button type="button" class="iconbtn" data-close aria-label="סגור">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form class="form" id="medNotesForm">
+      <div class="field full"><label for="mNotes">כל שורה תודפס כהערה נפרדת בתחתית הדף</label><textarea id="mNotes" rows="6"></textarea></div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="btnMedNotesSave">שמור</button>
+        <button type="button" class="btn ghost" data-close>ביטול</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dlgConfirm">
     <div class="confirm">
       <h3 style="font-size:18px" id="confirmTitle">למחוק את התור?</h3>

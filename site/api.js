@@ -193,6 +193,11 @@
     },
     deleteDocument: function (id) { return call('documents.delete', { id: id }); },
 
+    /** The medication schedule is saved whole: the list and its notes. */
+    saveMedications: function (items, notes) {
+      return call('medications.save', { items: items, notes: notes });
+    },
+
     /**
      * Pulls the file bytes back from Drive as a Blob, so a document can be
      * viewed or shared as itself rather than as a Drive link. Resolves to

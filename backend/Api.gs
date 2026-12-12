@@ -69,6 +69,7 @@ var ACTIONS = {
   'documents.update':    actDocUpdate_,
   'documents.delete':    actDocDelete_,
   'documents.fetch':     actDocFetch_,
+  'medications.save':    actMedsSave_,
   'migration.import':    actMigrationImport_,
   'migration.status':    actMigrationStatus_,
   'diagnose':            actDiagnose_
@@ -104,8 +105,50 @@ function actBootstrap_() {
     appointments: appts,
     documents: docs,
     notes: notes,
-    meta: { schema_version: metaGet_('schema_version'), server_time: nowIso_() }
+    meta: {
+      schema_version: metaGet_('schema_version'),
+      server_time: nowIso_(),
+      // Two small JSON documents kept in the meta tab, so they travel behind
+      // the PIN with everything else and never live in the public site code.
+      medications: metaJson_('medications'),
+      timeline_periods: metaJson_('timeline_periods')
+    }
   };
+}
+
+/** A meta value holding JSON, parsed; null when absent or unreadable. */
+function metaJson_(key) {
+  var raw = str_(metaGet_(key));
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+// -------------------------------------------------------------- medications
+
+/**
+ * The medication schedule is one document: the list as the user ordered it
+ * plus the free-text notes printed under it. It is always saved whole — the
+ * list is short, and a whole-document write cannot leave it half-updated.
+ */
+function actMedsSave_(req) {
+  if (!Array.isArray(req.items)) throw new Error('bad_request');
+  if (req.items.length > 100) throw new Error('too_many_items');
+  var cut = function (v, n) { return str_(v).slice(0, n); };
+  var items = req.items.map(function (m) {
+    m = m || {};
+    return {
+      id: cut(m.id, 60) || uuid_(),
+      name: cut(m.name, 120),
+      generic: cut(m.generic, 160),
+      weekly: m.weekly === true,
+      when: cut(m.when, 20),
+      amount: cut(m.amount, 160),
+      purpose: cut(m.purpose, 160)
+    };
+  }).filter(function (m) { return m.name; });
+  var doc = { items: items, notes: cut(req.notes, 3000), updated_at: nowIso_() };
+  metaSet_('medications', JSON.stringify(doc));
+  return { medications: doc };
 }
 
 // ------------------------------------------------------------- appointments
