@@ -561,6 +561,17 @@
    * whole history is in front of the eyes at once. Each row leads with the
    * specialty, because the question the screen answers is "what was treated".
    */
+  /** The past appointments the timeline shows, filtered and in its order. */
+  function timelineList() {
+    var picked = state.tlSpecs;
+    var list = state.appointments.filter(function (a) {
+      return dayDiff(a.date) < 0 && (!picked.length || picked.indexOf(a.specialty || NO_SPEC) >= 0);
+    });
+    list.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+    if (!state.tlAsc) list.reverse();
+    return list;
+  }
+
   function renderTimeline() {
     if (!el.tl) return;
     var past = state.appointments.filter(function (a) { return dayDiff(a.date) < 0; });
@@ -597,12 +608,8 @@
       b.setAttribute('aria-pressed', String((b.dataset.tlSort === 'asc') === state.tlAsc));
     });
 
-    var list = past.filter(function (a) {
-      return !picked.length || picked.indexOf(a.specialty || NO_SPEC) >= 0;
-    });
-    list.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
-    var oldest = list[0];
-    if (!state.tlAsc) list.reverse();
+    var list = timelineList();
+    var oldest = state.tlAsc ? list[0] : list[list.length - 1];
 
     // Kept short and of near-constant length: a line that grew with every
     // ticked specialty pushed the toolbar onto another row mid-click.
@@ -1072,10 +1079,7 @@
     var ids = [];
     if (withPhotos) state.meds.items.forEach(function (m) { m.photos.forEach(function (p) { ids.push(p.id); }); });
     var images = withPhotos ? {} : null;
-    var fonts = document.fonts && document.fonts.load
-      ? Promise.all([document.fonts.load('700 26px Heebo'), document.fonts.load('400 20px Heebo'), document.fonts.load('600 22px Heebo')]).catch(function () {})
-      : Promise.resolve();
-    return Promise.all([fonts].concat(ids.map(function (id) {
+    return Promise.all([loadPageFonts()].concat(ids.map(function (id) {
       return loadPhoto(id).then(function (url) {
         return new Promise(function (ready) {
           var img = new Image();
@@ -1085,15 +1089,111 @@
         });
       }, function () { /* a photo that will not load is left out of the sheet */ });
     }))).then(function () {
-      var pages = drawMedsPages(images);
-      return Promise.all(pages.map(function (cv, i) {
-        return new Promise(function (done) {
-          cv.toBlob(function (blob) {
-            done(new File([blob], 'סדר-תרופות-' + (i + 1) + '.jpg', { type: 'image/jpeg' }));
-          }, 'image/jpeg', 0.92);
-        });
-      }));
+      return canvasFiles(drawMedsPages(images), 'סדר-תרופות');
     });
+  }
+
+  function loadPageFonts() {
+    return document.fonts && document.fonts.load
+      ? Promise.all([document.fonts.load('700 26px Heebo'), document.fonts.load('400 20px Heebo'), document.fonts.load('600 22px Heebo')]).catch(function () {})
+      : Promise.resolve();
+  }
+
+  function canvasFiles(pages, prefix) {
+    return Promise.all(pages.map(function (cv, i) {
+      return new Promise(function (done) {
+        cv.toBlob(function (blob) {
+          done(new File([blob], prefix + '-' + (i + 1) + '.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.92);
+      });
+    }));
+  }
+
+  /** The timeline as it stands on screen (same filter, same order), as A4 pages. */
+  function drawTimelinePages() {
+    var W = 1240, H = 1754, M = 64, R = W - M;
+    var FONT = '"Heebo", -apple-system, system-ui, Arial, sans-serif';
+    var INK = '#1F2A37', SOFT = '#48484A', BAND = '#E8EEF4', RULE = '#C9D3DC';
+    var DATE_W = 130, ROW_H = 84;
+    var pages = [], ctx, y;
+
+    function newPage() {
+      var cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      ctx = cv.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+      ctx.textBaseline = 'top';
+      pages.push(cv);
+      y = M;
+    }
+    function font(size, weight) { ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT; }
+    function put(str, xRight, yTop, color) {
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      ctx.fillStyle = color || INK;
+      ctx.fillText(str, xRight, yTop);
+    }
+    // Cut to one line: a row has a fixed height so the paging stays simple.
+    function fit(str, maxW) {
+      str = String(str || '');
+      if (ctx.measureText(str).width <= maxW) return str;
+      while (str && ctx.measureText(str + '…').width > maxW) str = str.slice(0, -1);
+      return str + '…';
+    }
+    function room(h) { if (y + h > H - M) newPage(); }
+
+    var list = timelineList();
+    newPage();
+    font(44, 700); put('ציר זמן', R, y); y += 60;
+    font(20, 400); put(el.tlCount.textContent, R, y, SOFT); y += 30;
+    if (el.tlPrintNote.textContent) { put(fit(el.tlPrintNote.textContent, W - 2 * M), R, y, SOFT); y += 30; }
+    y += 14;
+
+    var curMonth = null, curPeriod = -1;
+    list.forEach(function (a) {
+      var key = String(a.date).slice(0, 7);
+      if (key !== curMonth) {
+        curMonth = key;
+        var inMonth = list.filter(function (x) { return String(x.date).slice(0, 7) === key; }).length;
+        room(48 + ROW_H);
+        ctx.fillStyle = BAND; ctx.fillRect(M, y, W - 2 * M, 48);
+        font(24, 700); put(monthName(key), R - 16, y + 10);
+        font(18, 400);
+        ctx.direction = 'rtl'; ctx.textAlign = 'left'; ctx.fillStyle = SOFT;
+        ctx.fillText(inMonth === 1 ? 'אירוע אחד' : inMonth + ' אירועים', M + 16, y + 14);
+        y += 48;
+      }
+      var p = periodOf(a.date);
+      if (p >= 0 && p !== curPeriod) {
+        var per = state.periods[p];
+        room(40 + ROW_H);
+        font(19, 600);
+        put(per.label + ' · ' + shortDate(per.from) + ' עד ' + shortDate(per.to), R - 16, y + 10, SOFT);
+        y += 40;
+      }
+      curPeriod = p;
+
+      room(ROW_H);
+      var d = parseISO(a.date);
+      var name = specName(a.specialty);
+      ctx.fillStyle = name === SPEC_NON_MEDICAL ? 'hsl(220 9% 55%)' : 'hsl(' + specHue(a.specialty) + ' 75% 55%)';
+      ctx.fillRect(R - 6, y + 12, 6, ROW_H - 24);
+      ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillStyle = INK;
+      font(30, 700); ctx.fillText(String(d.getDate()), R - DATE_W / 2, y + 12);
+      font(16, 400); ctx.fillStyle = SOFT; ctx.fillText('יום ' + DAYS[d.getDay()], R - DATE_W / 2, y + 50);
+      var x = R - DATE_W - 12, maxW = x - M - 16;
+      var hasDocs = docsFor(a.id).some(function (doc) { return doc.status !== 'missing'; });
+      var sub = [a.specialty ? a.doctor : '', a.location, a.time].filter(Boolean).join(' · ');
+      font(24, 700); put(fit(a.specialty || a.doctor, maxW), x, y + 14);
+      font(19, 400); put(fit((sub || '—') + (hasDocs ? ' · יש מסמכים' : ''), maxW), x, y + 48, SOFT);
+      y += ROW_H;
+      ctx.fillStyle = RULE; ctx.fillRect(M, y - 1, W - 2 * M, 1);
+    });
+    if (!list.length) { font(22, 400); put('אין אירועים להצגה', R, y, SOFT); }
+    return pages;
+  }
+
+  function timelinePageFiles() {
+    return loadPageFonts().then(function () { return canvasFiles(drawTimelinePages(), 'ציר-זמן'); });
   }
 
   /**
@@ -1102,9 +1202,13 @@
    * keeps the finished pages and a second tap opens the sheet at once.
    */
   function shareMedsPages(btn, withPhotos) {
+    sharePages(btn, function () { return medsPageFiles(withPhotos); }, 'סדר התרופות');
+  }
+
+  function sharePages(btn, makeFiles, title) {
     var label = btn.querySelector('.lbl');
     var open = function (files) {
-      return navigator.share({ files: files, title: 'סדר התרופות' }).then(function () { return true; }, function (err) {
+      return navigator.share({ files: files, title: title }).then(function () { return true; }, function (err) {
         return err && err.name === 'AbortError';
       });
     };
@@ -1119,7 +1223,7 @@
       open(files);
       return;
     }
-    busy(btn, medsPageFiles(withPhotos).then(function (files) {
+    busy(btn, makeFiles().then(function (files) {
       if (!navigator.canShare || !navigator.canShare({ files: files })) {
         toast('אי אפשר להדפיס מכאן. פתח את האתר ב-Safari כדי להדפיס.');
         return;
@@ -1487,7 +1591,11 @@
         renderTimeline();
         return;
       }
-      if (e.target.closest('#tlPrint')) { window.print(); return; }
+      var printBtn = e.target.closest('#tlPrint');
+      if (printBtn) {
+        if (isStandalone()) sharePages(printBtn, timelinePageFiles, 'ציר זמן'); else window.print();
+        return;
+      }
       var card = e.target.closest('.tl-card');
       if (card) {
         var a = byId(card.dataset.id);
