@@ -60,17 +60,21 @@
               <span id="bannerText"></span>
               <button type="button" id="bannerRetry">נסה שוב</button>
             </div>
-            <div class="chips" role="group" aria-label="סינון">
-              <button type="button" class="chip" data-filter="upcoming" aria-pressed="true">הקרובים</button>
-              <button type="button" class="chip" data-filter="month" aria-pressed="false">החודש</button>
-              <button type="button" class="chip" data-filter="nextmonth" aria-pressed="false">החודש הבא</button>
-              <button type="button" class="chip" data-filter="past" aria-pressed="false">עברו</button>
-              <button type="button" class="chip" data-filter="all" aria-pressed="false">הכול</button>
-            </div>
             <label class="search">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <input type="search" id="q" placeholder="חיפוש רופא, תחום, מקום…" autocomplete="off">
             </label>
+            <div class="monthnav">
+              <button type="button" class="iconbtn" data-month-step="-1" aria-label="החודש הקודם">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+              </button>
+              <div class="monthnav-title" aria-live="polite"><strong id="monthTitle"></strong><span id="monthCount"></span></div>
+              <button type="button" class="btn small" id="monthToday" hidden>היום</button>
+              <button type="button" class="iconbtn" data-month-step="1" aria-label="החודש הבא">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+              </button>
+            </div>
+            <div class="cal-compact" id="calCompact"></div>
           </div>
           <div class="list-scroll">
             <div class="agenda" id="agenda"></div>
@@ -137,12 +141,12 @@
     </div>
     <form class="form" id="form">
       <div class="field full"><label for="fDoctor">רופא/ה או מכון</label><input id="fDoctor" required placeholder="ד״ר לוי / מכון גסטרו"></div>
-      <datalist id="specs"><option>קרדיולוגיה</option><option>עיניים</option><option>אורתופדיה</option><option>גסטרואנטרולוגיה</option><option>המטולוגיה</option><option>דימות</option><option>רפואת משפחה</option><option>אורולוגיה</option></datalist>
       <div class="pair-row full">
-        <div class="field pair"><label for="fSpec">תחום</label><input id="fSpec" list="specs" placeholder="קרדיולוגיה"></div>
+        <div class="field pair"><label for="fSpec">תחום</label><select id="fSpec"><option value="">—</option></select></div>
         <div class="field pair"><label for="fCompanion">מלווה</label>
           <select id="fCompanion"><option value="">—</option><option>אח</option><option>אחות</option><option>אחר</option></select></div>
       </div>
+      <div class="field full" id="fSpecOtherField" hidden><label for="fSpecOther">תחום אחר</label><input id="fSpecOther" placeholder="שם התחום"></div>
       <div class="pair-row full">
         <div class="field pair"><label for="fDate">תאריך</label><input id="fDate" type="date" required></div>
         <div class="field pair"><label for="fTime">שעה</label><input id="fTime" type="time" required></div>

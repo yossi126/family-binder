@@ -56,19 +56,49 @@
   }
 
   /**
-   * A stable hue per specialty so the date tile of every appointment can be
-   * read by kind before the title is. Seven muted hues, spread around the
-   * wheel; the same specialty string always lands on the same one.
+   * The closed list of specialties and the hue each one always wears, so the
+   * date tile of every appointment can be read by kind before the title is.
+   * One entry, one colour: no two specialties share a hue by accident, and a
+   * typo can no longer split one specialty into two. The list is deliberately
+   * broader than what is in use.
    */
-  var SPEC_HUES = [210, 262, 340, 25, 145, 190, 300];
-  function specHue(specialty) {
+  var SPECS = [
+    ['קרדיולוגיה', 0], ['גסטרואנטרולוגיה', 21], ['בדיקות דם', 169], ['אף אוזן גרון', 42],
+    ['עור', 85], ['פרוקטולוגיה', 106], ['שיניים', 300], ['סוכרת', 148],
+    ['אולטרסאונד', 63], ['עיניים', 190], ['ריאות', 212], ['רפואת משפחה', 233],
+    ['אורתופדיה', 265], ['נוירולוגיה', 285], ['אורולוגיה', 127], ['בריאות האישה', 318],
+    ['המטולוגיה', 339], ['רנטגן', 250]
+  ];
+  /** Errands that are not medical at all: a quiet grey instead of a hue. */
+  var SPEC_NON_MEDICAL = 'לא רפואי';
+  var SPEC_OTHER = '__other';
+  /** Spellings typed before the list was closed, folded into their entry. */
+  var SPEC_ALIASES = {
+    'אורטופדיה': 'אורתופדיה', 'עינים': 'עיניים', 'רפואת עיניים': 'עיניים',
+    'נשים': 'בריאות האישה', 'סכרת': 'סוכרת', 'שיננית': 'שיניים',
+    'המטואונקולוגיה': 'המטולוגיה', 'דימות': 'אולטרסאונד'
+  };
+  var SPEC_HUE = {};
+  SPECS.forEach(function (e) { SPEC_HUE[e[0]] = e[1]; });
+
+  function specName(specialty) {
     var s = String(specialty || '').trim();
+    return SPEC_ALIASES[s] || s;
+  }
+  function specInList(name) { return name === SPEC_NON_MEDICAL || SPEC_HUE.hasOwnProperty(name); }
+  function specHue(specialty) {
+    var s = specName(specialty);
     if (!s) return 210;
+    if (SPEC_HUE.hasOwnProperty(s)) return SPEC_HUE[s];
+    // A free-text specialty still gets a stable hue of its own.
     var h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return SPEC_HUES[h % SPEC_HUES.length];
+    return SPECS[h % SPECS.length][1];
   }
-  function specStyle(specialty) { return ' style="--spec-h:' + specHue(specialty) + '"'; }
+  function specStyle(specialty) {
+    if (specName(specialty) === SPEC_NON_MEDICAL) return ' style="--spec-h:220;--spec-k:.12"';
+    return ' style="--spec-h:' + specHue(specialty) + '"';
+  }
 
   // ------------------------------------------------------------------ state
 
@@ -76,7 +106,8 @@
     appointments: [],
     documents: [],
     notes: [],
-    filter: 'upcoming',
+    month: '',          // 'YYYY-MM' on screen; set to the current month below
+    day: null,          // a day picked in the calendar narrows the list to it
     q: '',
     selected: null,
     view: 'appts',
@@ -86,6 +117,8 @@
     pendingUploads: [],   // rows rendered while a file is in flight
     loading: false
   };
+
+  state.month = iso(today).slice(0, 7);
 
   var el = {};
 
@@ -164,27 +197,84 @@
     return '';
   }
 
+  /**
+   * The list shows one month at a time, or one day of it once a day is picked
+   * in the calendar. A search ignores both: it looks through every appointment,
+   * because the user searching for a doctor does not know the month.
+   */
   function filtered() {
     var q = state.q.trim();
-    var ym = function (d) { return String(d).slice(0, 7); };
-    var thisYm = iso(today).slice(0, 7);
-    var nextYm = iso(new Date(today.getFullYear(), today.getMonth() + 1, 1)).slice(0, 7);
-
     var list = state.appointments.filter(function (a) {
-      if (q && (a.doctor + ' ' + a.specialty + ' ' + a.location).indexOf(q) < 0) return false;
-      switch (state.filter) {
-        case 'upcoming':  return dayDiff(a.date) >= 0;
-        case 'month':     return ym(a.date) === thisYm;
-        case 'nextmonth': return ym(a.date) === nextYm;
-        case 'past':      return dayDiff(a.date) < 0;
-        default:          return true;
-      }
+      if (q) return (a.doctor + ' ' + a.specialty + ' ' + a.location).indexOf(q) >= 0;
+      if (state.day) return a.date === state.day;
+      return String(a.date).slice(0, 7) === state.month;
     });
     list.sort(function (a, b) {
       return (a.date + a.time).localeCompare(b.date + b.time);
     });
-    if (state.filter === 'past') list.reverse();
     return list;
+  }
+
+  function shiftMonth(ym, n) {
+    var p = ym.split('-').map(Number);
+    return iso(new Date(p[0], p[1] - 1 + n, 1)).slice(0, 7);
+  }
+  function countText(n) { return n === 0 ? 'אין תורים' : n === 1 ? 'תור אחד' : n + ' תורים'; }
+  function monthName(ym) {
+    var p = ym.split('-');
+    return MONTHS[Number(p[1]) - 1] + ' ' + p[0];
+  }
+
+  /**
+   * One month as a grid, Sunday first. The same markup serves both sizes: the
+   * phone shows a dot per appointment under the number, the desktop shows each
+   * appointment as a small labelled chip; CSS picks which.
+   */
+  function calendarHtml() {
+    var p = state.month.split('-').map(Number);
+    var first = new Date(p[0], p[1] - 1, 1);
+    var days = new Date(p[0], p[1], 0).getDate();
+    var byDay = {};
+    state.appointments.forEach(function (a) {
+      if (String(a.date).slice(0, 7) !== state.month) return;
+      (byDay[a.date] = byDay[a.date] || []).push(a);
+    });
+    var html = '<div class="cal-wd" aria-hidden="true">' +
+      DAYS.map(function (name) { return '<span><i>' + name.charAt(0) + '׳</i><b>' + name + '</b></span>'; }).join('') +
+      '</div><div class="cal-grid">';
+    for (var i = 0; i < first.getDay(); i++) html += '<span></span>';
+    for (var d = 1; d <= days; d++) {
+      var key = state.month + '-' + String(d).padStart(2, '0');
+      var evs = (byDay[key] || []).sort(function (x, y) { return String(x.time).localeCompare(String(y.time)); });
+      var n = dayDiff(key);
+      var cls = 'cal-day' + (evs.length ? ' has' : '') + (n < 0 ? ' past' : '') + (n === 0 ? ' today' : '');
+      html += '<button type="button" class="' + cls + '" data-day="' + key + '" aria-pressed="' + (state.day === key) + '"' +
+        ' aria-label="' + d + ' ב' + MONTHS[p[1] - 1] + (n === 0 ? ', היום' : '') + ', ' + countText(evs.length) + '"' +
+        (evs.length ? specStyle(evs[0].specialty) : '') + '>' +
+        '<span class="n">' + d + '</span>' +
+        (n === 0 ? '<span class="today-tag" aria-hidden="true">היום</span>' : '') +
+        '<span class="dots" aria-hidden="true">' + '•••'.slice(0, Math.min(evs.length, 3)) + '</span>' +
+        evs.map(function (a) {
+          return '<span class="ev"' + specStyle(a.specialty) + '>' + esc(a.time) + ' ' + esc(a.specialty || a.doctor) + '</span>';
+        }).join('') +
+        '</button>';
+    }
+    return html + '</div>';
+  }
+
+  /** The month stepper and the phone calendar above the list. */
+  function renderMonthNav() {
+    var inMonth = state.appointments.filter(function (a) { return String(a.date).slice(0, 7) === state.month; });
+    $('#monthTitle').textContent = monthName(state.month);
+    $('#monthCount').textContent = countText(inMonth.length);
+    $('#monthToday').hidden = state.month === iso(today).slice(0, 7);
+    $('#calCompact').innerHTML = calendarHtml();
+  }
+  function showMonth(ym) {
+    state.month = ym;
+    state.day = null;
+    renderAgenda();
+    renderSummary();
   }
 
   // ------------------------------------------------------------- rendering
@@ -194,10 +284,26 @@
       el.agenda.innerHTML = '<div class="skeleton"><i></i><i></i><i></i></div>';
       return;
     }
+    renderMonthNav();
     var list = filtered();
+    var searching = !!state.q.trim();
+    // Outside a search the list is one month or one day, so a single heading
+    // says which; a picked day also offers the way back to the whole month.
+    var head = '';
+    if (!searching) {
+      var label = 'כל התורים בחודש';
+      if (state.day) {
+        var sd = parseISO(state.day);
+        label = 'יום ' + DAYS[sd.getDay()] + ', ' + sd.getDate() + ' ב' + MONTHS[sd.getMonth()];
+      }
+      head = '<div class="month"><h2><span>' + label + '</span></h2>' +
+        (state.day ? '<small>' + countText(list.length) + '</small><button type="button" class="btn small ghost" data-clear-day>כל החודש</button>' : '') +
+        '</div>';
+    }
     if (!list.length) {
-      el.agenda.innerHTML = '<div class="empty"><strong>אין תורים להצגה</strong>' +
-        (state.q ? 'נסה חיפוש אחר' : 'לחץ על + כדי להוסיף תור') + '</div>';
+      el.agenda.innerHTML = head + '<div class="empty"><strong>' +
+        (searching ? 'אין תורים להצגה' : state.day ? 'אין תורים ביום הזה' : 'אין תורים בחודש הזה') + '</strong>' +
+        (searching ? 'נסה חיפוש אחר' : 'לחץ על + כדי להוסיף תור, או דפדף לחודש אחר') + '</div>';
       return;
     }
 
@@ -209,13 +315,13 @@
       index[k].push(a);
     });
 
-    var html = '';
+    var html = head;
     groups.forEach(function (pair) {
-      var parts = pair[0].split('-');
       var items = pair[1];
-      html += '<h2 class="month"><span>' + MONTHS[Number(parts[1]) - 1] + ' ' + parts[0] +
-        '</span><small>' + items.length + ' ' + (items.length === 1 ? 'תור' : 'תורים') +
-        '</small></h2><div class="cards">';
+      if (searching) {
+        html += '<div class="month"><h2><span>' + monthName(pair[0]) + '</span></h2><small>' + countText(items.length) + '</small></div>';
+      }
+      html += '<div class="cards">';
 
       items.forEach(function (a) {
         var d = parseISO(a.date);
@@ -317,7 +423,7 @@
 
     el.detailContent.innerHTML =
       '<div class="detail-head">' +
-        '<button type="button" class="iconbtn back" data-act="back" aria-label="חזרה">' + I.back + '</button>' +
+        '<button type="button" class="iconbtn back" data-act="back" aria-label="חזרה">' + I.back + '<span class="back-label">חזרה ללוח</span></button>' +
         '<div class="grow"><div style="font-weight:700">' + esc(a.doctor) + '</div>' +
         '<div class="sub">' + when + '</div></div>' +
         '<button type="button" class="iconbtn" data-act="edit" aria-label="עריכה" title="עריכה">' + I.edit + '</button>' +
@@ -394,46 +500,19 @@
   }
 
   /**
-   * Desktop-only: what fills the detail column when nothing is selected. A
-   * glance at the next appointment and the two numbers worth acting on,
-   * instead of an empty dashed box.
+   * Desktop-only: what fills the detail column when nothing is selected — the
+   * month as a calendar, with its own stepper.
    */
   function renderSummary() {
     if (!el.detailEmpty) return;
-    var upcoming = state.appointments
-      .filter(function (a) { return dayDiff(a.date) >= 0; })
-      .sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
-    var next = upcoming[0];
-    var missing = state.documents.filter(function (x) { return x.status === 'missing'; }).length;
-    var stored = state.documents.length - missing;
-
-    if (!state.appointments.length) {
-      el.detailEmpty.innerHTML = '<div class="summary"><div class="empty"><strong>הקלסר ריק</strong>לחץ על "תור חדש" כדי להוסיף את התור הראשון</div></div>';
-      return;
-    }
-
-    var nextHtml = '';
-    if (next) {
-      var d = parseISO(next.date), n = dayDiff(next.date);
-      var when = n === 0 ? 'היום' : n === 1 ? 'מחר' : 'בעוד ' + n + ' ימים';
-      nextHtml = '<button type="button" class="summary-next" data-goto="' + esc(next.id) + '"' + specStyle(next.specialty) + '>' +
-        '<span class="date-block"><span class="day">' + d.getDate() + '</span><span class="wd">' + MONTHS[d.getMonth()] + '</span></span>' +
-        '<span><span class="summary-label">התור הבא · ' + when + '</span>' +
-        '<span class="summary-title" style="display:block">' + esc(next.doctor) + (next.specialty ? ' · ' + esc(next.specialty) : '') + '</span>' +
-        '<span class="summary-when" style="display:block">יום ' + DAYS[d.getDay()] + ', ' + fmtDate(next.date) + ' · ' + esc(next.time) +
-        (next.location ? ' · ' + esc(next.location) : '') + '</span></span></button>';
-    } else {
-      nextHtml = '<div class="summary-next" style="cursor:default"><span class="date-block"><span class="day">—</span></span>' +
-        '<span><span class="summary-label">אין תורים קרובים</span><span class="summary-title" style="display:block">כל התורים ברשימה עברו</span></span></div>';
-    }
-
-    el.detailEmpty.innerHTML = '<div class="summary">' + nextHtml +
-      '<div class="summary-facts">' +
-        '<button type="button" class="fact" data-filter-to="upcoming"><b>' + upcoming.length + '</b><span>' + (upcoming.length === 1 ? 'תור קרוב' : 'תורים קרובים') + '</span></button>' +
-        '<button type="button" class="fact' + (missing ? ' warn' : '') + '" data-goto-docs="1"><b>' + missing + '</b><span>' + (missing === 1 ? 'מסמך חסר להעלאה' : 'מסמכים חסרים להעלאה') + '</span></button>' +
-        '<button type="button" class="fact" data-goto-docs="1"><b>' + stored + '</b><span>' + (stored === 1 ? 'מסמך בדרייב' : 'מסמכים בדרייב') + '</span></button>' +
-      '</div>' +
-      '<div class="summary-hint">בחר תור מהרשימה כדי לראות פרטים, מסמכים והערות</div>' +
+    el.detailEmpty.innerHTML = '<div class="summary">' +
+      '<div class="summary-cal cal-wide"><div class="cal-head">' +
+        '<button type="button" class="cal-step" data-month-step="-1" aria-label="החודש הקודם"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>' +
+        '<button type="button" class="cal-step" data-month-step="1" aria-label="החודש הבא"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>' +
+        '<h2>' + monthName(state.month) + '</h2>' +
+        '<span class="cal-count">' + countText(state.appointments.filter(function (a) { return String(a.date).slice(0, 7) === state.month; }).length) + '</span>' +
+        (state.month === iso(today).slice(0, 7) ? '' : '<button type="button" class="btn small" data-month-today>חזרה להיום</button>') +
+        '</div>' + calendarHtml() + '</div>' +
     '</div>';
   }
 
@@ -485,7 +564,12 @@
   // ------------------------------------------------------------------ data
 
   function applyData(data) {
-    state.appointments = data.appointments || [];
+    // Old spellings are folded into the closed list on the way in, so every
+    // screen and the edit form see one name per specialty.
+    state.appointments = (data.appointments || []).map(function (a) {
+      a.specialty = specName(a.specialty);
+      return a;
+    });
     state.documents = data.documents || [];
     state.notes = data.notes || [];
   }
@@ -583,11 +667,20 @@
 
   // ----------------------------------------------------------------- dialogs
 
+  /** The free-text field exists only while "other" is the chosen specialty. */
+  function syncSpecOther() {
+    $('#fSpecOtherField').hidden = $('#fSpec').value !== SPEC_OTHER;
+  }
+
   function openForm(a) {
     state.editing = a ? a.id : null;
     $('#dlgTitle').textContent = a ? 'עריכת תור' : 'תור חדש';
     $('#fDoctor').value = a ? a.doctor : '';
-    $('#fSpec').value = a ? a.specialty : '';
+    var spec = a ? specName(a.specialty) : '';
+    var listed = !spec || specInList(spec);
+    $('#fSpec').value = listed ? spec : SPEC_OTHER;
+    $('#fSpecOther').value = listed ? '' : spec;
+    syncSpecOther();
     $('#fCompanion').value = a ? a.companion : '';
     $('#fDate').value = a ? a.date : iso(addDays(7));
     $('#fTime').value = a ? a.time : '09:00';
@@ -619,15 +712,19 @@
     });
     window.addEventListener('hashchange', applyHash);
 
-    // --- filters and search
-    document.querySelectorAll('.chip').forEach(function (c) {
-      c.addEventListener('click', function () {
-        state.filter = c.dataset.filter;
-        document.querySelectorAll('.chip').forEach(function (x) {
-          x.setAttribute('aria-pressed', String(x === c));
-        });
+    // --- month stepper, calendar and search
+    el.viewAppts.addEventListener('click', function (e) {
+      var step = e.target.closest('[data-month-step]');
+      if (step) { showMonth(shiftMonth(state.month, Number(step.dataset.monthStep))); return; }
+      if (e.target.closest('#monthToday,[data-month-today]')) { showMonth(iso(today).slice(0, 7)); return; }
+      var day = e.target.closest('[data-day]');
+      if (day) {
+        state.day = state.day === day.dataset.day ? null : day.dataset.day;
         renderAgenda();
-      });
+        renderSummary();
+        return;
+      }
+      if (e.target.closest('[data-clear-day]')) { state.day = null; renderAgenda(); renderSummary(); }
     });
     el.q.addEventListener('input', function (e) { state.q = e.target.value; renderAgenda(); });
     el.qDocs.addEventListener('input', renderGeneralDocs);
@@ -765,6 +862,18 @@
     });
 
     // --- appointment form
+    var specSel = $('#fSpec');
+    // wire() runs again after a re-login; the options are added only once.
+    if (specSel.options.length === 1) {
+      SPECS.map(function (e) { return e[0]; }).sort(function (x, y) { return x.localeCompare(y, 'he'); })
+        .concat([SPEC_NON_MEDICAL]).forEach(function (name) { specSel.add(new Option(name, name)); });
+      specSel.add(new Option('אחר…', SPEC_OTHER));
+    }
+    specSel.addEventListener('change', function () {
+      syncSpecOther();
+      if (specSel.value === SPEC_OTHER) $('#fSpecOther').focus();
+    });
+
     $('#fab').addEventListener('click', function () { openForm(null); });
     $('#btnNewDesktop').addEventListener('click', function () { openForm(null); });
 
@@ -772,7 +881,7 @@
       e.preventDefault();
       var fields = {
         doctor: $('#fDoctor').value.trim(),
-        specialty: $('#fSpec').value.trim(),
+        specialty: $('#fSpec').value === SPEC_OTHER ? $('#fSpecOther').value.trim() : $('#fSpec').value,
         companion: $('#fCompanion').value,
         date: $('#fDate').value,
         time: $('#fTime').value,
@@ -800,10 +909,8 @@
       busy(saveBtn, work.then(function (id) {
         el.dlgForm.close();
         return refresh().then(function () {
-          // make sure the saved appointment is visible under the current filter
-          if (state.filter !== 'all' && !byIdVisible(id)) {
-            setFilter(dayDiff(fields.date) < 0 ? 'past' : 'upcoming');
-          }
+          // the list shows one month: move it to the saved appointment's
+          showMonth(fields.date.slice(0, 7));
           goto('#/appt/' + encodeURIComponent(id));
         });
       }, handleErr));
@@ -825,27 +932,9 @@
 
     el.bannerRetry.addEventListener('click', function () { refresh().catch(function () {}); });
 
-    // --- summary panel (desktop empty state)
-    el.detailEmpty.addEventListener('click', function (e) {
-      var go = e.target.closest('[data-goto]');
-      if (go) { goto('#/appt/' + encodeURIComponent(go.dataset.goto)); return; }
-      var f = e.target.closest('[data-filter-to]');
-      if (f) { setFilter(f.dataset.filterTo); renderAgenda(); return; }
-      if (e.target.closest('[data-goto-docs]')) goto('#/docs');
-    });
-
     matchMedia('(min-width:900px)').addEventListener('change', renderAll);
   }
 
-  function byIdVisible(id) {
-    return filtered().some(function (a) { return a.id === id; });
-  }
-  function setFilter(f) {
-    state.filter = f;
-    document.querySelectorAll('.chip').forEach(function (x) {
-      x.setAttribute('aria-pressed', String(x.dataset.filter === f));
-    });
-  }
 
   function handleErr(err) {
     if (err && err.code === 'unauthorized') { lock(); return; }

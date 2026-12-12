@@ -27,9 +27,6 @@
 
   /* specialty hues: pastel system colors; dark text on tint stays ≥4.5:1 */
   --spec-default-h:210;
-  --spec-tint:hsl(var(--spec-h,var(--spec-default-h)) 80% 94%);
-  --spec-ink:hsl(var(--spec-h,var(--spec-default-h)) 65% 30%);
-  --spec-line:hsl(var(--spec-h,var(--spec-default-h)) 75% 55%);
 
   --shadow-1:0 1px 2px rgba(0,0,0,.04),0 6px 16px -8px rgba(0,0,0,.10);
   --shadow-2:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);
@@ -40,6 +37,14 @@
   /* iOS sheet curve: fast start, long settle, no overshoot */
   --ease-out:cubic-bezier(.32,.72,0,1);
   --blur:blur(20px) saturate(180%);
+}
+/* Derived per element: a custom property that reads --spec-h is resolved where
+   it is declared, so declaring these on :root alone froze every tile at the
+   default hue. Any element that sets --spec-h recomputes them. */
+:root,[style*="--spec-h"]{
+  --spec-tint:hsl(var(--spec-h,var(--spec-default-h)) calc(80% * var(--spec-k,1)) 94%);
+  --spec-ink:hsl(var(--spec-h,var(--spec-default-h)) calc(65% * var(--spec-k,1)) 30%);
+  --spec-line:hsl(var(--spec-h,var(--spec-default-h)) calc(75% * var(--spec-k,1)) 55%);
 }
 
 *{box-sizing:border-box}
@@ -127,13 +132,65 @@ input,textarea{caret-color:var(--accent)}
 .banner[hidden]{display:none}
 .banner button{border:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:0;font-size:13px}
 
-/* segmented filter: one track, not five balloons */
-.chips{display:flex;gap:2px;background:var(--paper-2);border:0;border-radius:9px;padding:2px;overflow-x:auto;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:1 0 auto;border:0;background:transparent;border-radius:7px;padding:6px 12px;min-height:32px;font-size:13px;color:var(--ink);white-space:nowrap;
-  transition:background .2s,box-shadow .2s,transform .2s}
-.chip:active{transform:scale(.97)}
-.chip[aria-pressed="true"]{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
+/* month stepper: the list is one month at a time, paged like a calendar */
+.monthnav{display:flex;align-items:center;gap:4px}
+.monthnav .iconbtn{color:var(--accent);min-width:44px;min-height:44px}
+.monthnav-title{flex:1;min-width:0;text-align:center;line-height:1.25}
+.monthnav-title strong{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.monthnav-title span{font-size:13px;color:var(--ink-2)}
+.monthnav .btn[hidden]{display:none}
+
+/* month grid. Phone: a number and a dot per appointment. Desktop (.cal-wide):
+   a taller cell that names each appointment. */
+.cal-wd,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-wd{font-size:12px;color:var(--ink-2);text-align:center;margin-bottom:4px}
+.cal-day{border:0;background:transparent;border-radius:var(--r-sm);min-height:44px;min-width:0;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;color:var(--ink);
+  transition:background .2s,color .2s,transform .2s}
+.cal-day:active{transform:scale(.95);transition-duration:.08s}
+.cal-day .n{line-height:1.1}
+.cal-day .dots{font-size:10px;line-height:7px;height:7px;letter-spacing:1px}
+.cal-day .ev{display:none}
+.cal-day.past{color:#6E6E73}
+.cal-day.has{background:var(--spec-tint);color:var(--spec-ink);font-weight:700}
+.cal-day.has.past{background:var(--paper-2);color:var(--ink-2)}
+/* today: the number sits in a filled disc, the one solid mark in the grid; the
+   outline is left to mean "picked" alone */
+.cal-day.today .n{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:999px;
+  background:var(--accent);color:var(--on-accent);font-weight:700}
+.today-tag{display:none}
+.cal-day[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:700}
+.cal-day.today[aria-pressed="true"] .n{background:var(--on-accent);color:var(--accent-ink)}
+
+.cal-wd b{display:none;font-weight:400}
+.cal-wd i{font-style:normal}
+
+.summary-cal{background:var(--sheet);border-radius:var(--r);padding:16px 20px 20px}
+.cal-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.cal-head h2{font-size:24px;font-weight:700;letter-spacing:-.015em;margin-inline-start:8px}
+.cal-count{font-size:14px;color:var(--ink-2)}
+.cal-head .btn{margin-inline-start:auto}
+.cal-step{border:0;background:var(--paper-2);width:40px;height:40px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--ink);transition:background .2s,transform .2s}
+.cal-step:hover{background:rgba(118,118,128,.2)}
+.cal-step:active{transform:scale(.94);transition-duration:.08s}
+.cal-wide .cal-wd{text-align:start;font-size:13px;padding-inline:8px;margin-bottom:6px}
+.cal-wide .cal-wd b{display:inline}
+.cal-wide .cal-wd i{display:none}
+.cal-wide .cal-grid{gap:6px}
+.cal-wide .cal-day{min-height:96px;align-items:stretch;justify-content:flex-start;gap:4px;padding:8px;text-align:start;font-size:17px}
+.cal-wide .cal-day:not(.has):hover{background:var(--paper)}
+.cal-wide .cal-day .dots{display:none}
+.cal-wide .cal-day{position:relative}
+.cal-wide .cal-day.today .n{align-self:flex-start}
+.cal-wide .cal-day.today[aria-pressed="true"] .n{background:var(--accent);color:var(--on-accent)}
+.cal-wide .today-tag{display:block;position:absolute;top:13px;inset-inline-end:10px;font-size:12px;font-weight:700;color:var(--accent-ink)}
+/* the whole day is tinted with its first appointment's hue; a chip of the same
+   specialty melts into it and reads as a label, a different one keeps its own */
+.cal-wide .cal-day .ev{display:block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;
+  background:var(--spec-tint);color:var(--spec-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-wide .cal-day.past{color:#6E6E73}
+.cal-wide .cal-day.past .ev{background:rgba(118,118,128,.16);color:#48484A}
+.cal-wide .cal-day[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 2px var(--accent)}
 
 .search{display:flex;align-items:center;gap:8px;background:var(--paper-2);border:0;border-radius:var(--r-sm);padding:9px 12px;min-height:40px}
 .search:focus-within{box-shadow:0 0 0 2px var(--accent)}
@@ -147,7 +204,8 @@ input,textarea{caret-color:var(--accent)}
   display:flex;align-items:center;gap:10px;padding:18px 0 8px;background:linear-gradient(var(--paper) 78%,transparent)}
 .agenda .month span{font-size:13px;font-weight:600;color:var(--ink-2);letter-spacing:.02em;padding-inline-start:4px}
 .agenda .month small{font-size:13px;color:var(--ink-3)}
-.agenda .month::after{content:none}
+.agenda .month h2{display:contents}
+.agenda .month .btn{margin-inline-start:auto}
 .cards{display:flex;flex-direction:column;gap:8px}
 
 .card{display:grid;grid-template-columns:60px 1fr auto;gap:12px;align-items:center;text-align:start;width:100%;
@@ -199,6 +257,7 @@ input,textarea{caret-color:var(--accent)}
 .iconbtn{border:0;background:none;border-radius:var(--r-sm);padding:9px;color:var(--ink);display:inline-flex;min-width:40px;min-height:40px;align-items:center;justify-content:center;
   transition:background .15s}
 .iconbtn:hover{background:var(--paper-2)}
+.back-label{display:none}
 /* A row's delete is not its most important element. It carries the neutral ink
    until the user actually reaches for it, then declares itself red. Touch has
    no hover, so :active and :focus-visible carry the same signal there. */
@@ -263,26 +322,9 @@ input,textarea{caret-color:var(--accent)}
 .note-form input{flex:1;min-width:0;border:0;border-radius:var(--r-sm);padding:9px 14px;background:var(--paper-2);min-height:40px}
 .note-form input:focus{box-shadow:0 0 0 2px var(--accent);outline:none}
 
-/* ---------- desktop empty state: a summary, not a dashed box ---------- */
+/* ---------- desktop empty state: the month calendar ---------- */
 .detail-empty{display:none}
-.summary{display:flex;flex-direction:column;gap:14px;padding:22px}
-.summary-next{background:var(--sheet);border:0;border-radius:var(--r);padding:18px 20px;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;
-  text-align:start;width:100%;cursor:pointer;transition:border-color .15s,box-shadow .18s}
-.summary-next:hover{box-shadow:var(--shadow-1)}
-.summary-next:active{transform:scale(.99)}
-.summary-next .date-block{min-height:72px;width:72px}
-.summary-next .date-block .day{font-size:32px}
-.summary-label{font-size:13px;color:var(--ink-2)}
-.summary-title{font-size:18px;font-weight:700;margin-top:2px;letter-spacing:-.005em}
-.summary-when{font-size:14px;color:var(--ink-2);margin-top:2px}
-.summary-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.fact{background:var(--sheet);border:0;border-radius:var(--r);padding:14px 16px;text-align:start;cursor:pointer;transition:box-shadow .2s,transform .35s var(--ease-out)}
-.fact:hover{box-shadow:var(--shadow-1)}
-.fact:active{transform:scale(.98);transition-duration:.08s}
-.fact b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.fact span{font-size:13px;color:var(--ink-2)}
-.fact.warn b{color:var(--warn)}
-.summary-hint{font-size:13px;color:var(--ink-3);text-align:center;margin-top:auto;padding-top:8px}
+.summary{display:flex;flex-direction:column}
 
 /* ---------- bottom nav / FAB (mobile) ---------- */
 .bottomnav{position:fixed;inset-inline:0;bottom:0;z-index:25;background:rgba(242,242,247,.78);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-top:1px solid var(--rule);
@@ -332,6 +374,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .field.full{grid-column:1/-1}
+.field[hidden]{display:none}
 .field label{font-size:12px;color:var(--ink-2);letter-spacing:.02em}
 .field input,.field select,.field textarea{border:0;border-radius:var(--r-sm);padding:11px 12px;background:var(--paper-2);width:100%;min-width:0;min-height:44px}
 .field input:focus,.field select:focus,.field textarea:focus{box-shadow:0 0 0 2px var(--accent);outline:none}
@@ -407,11 +450,15 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .view{flex:1;min-height:0;display:flex;flex-direction:column}
   .nav-desktop,.btn-new-desktop{display:inline-flex}
   .bottomnav,.fab{display:none}
-  .layout{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:20px;flex:1;min-height:0;max-width:1240px;width:100%;margin-inline:auto}
+  .layout{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:20px;flex:1;min-height:0;max-width:1440px;width:100%;margin-inline:auto}
   .list-col{display:flex;flex-direction:column;min-height:0}
-  .chips{overflow:visible}
-  .chip{flex:1 1 0}
-  .list-scroll{flex:1;min-height:0;overflow-y:auto;padding-inline-end:4px}
+  .cal-compact{display:none}
+  /* the wide calendar carries its own stepper; the list's one returns when an
+     open appointment covers the calendar */
+  .layout:has(.detail-panel:not(.open)) .monthnav{display:none}
+  /* still scrolls by wheel, touch and keyboard; the bar itself is hidden */
+  .list-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+  .list-scroll::-webkit-scrollbar{display:none}
   .agenda .month{top:0}
   .detail-panel{position:relative;inset:auto;transform:none;visibility:visible;background:transparent;overflow:visible;min-height:0;display:flex;flex-direction:column}
   .detail-panel:not(.open) .detail-content{display:none}
@@ -420,7 +467,9 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .detail-empty .summary{flex:1}
   .detail-content{background:var(--sheet);border:0;border-radius:var(--r);overflow-y:auto;flex:1;min-height:0}
   .detail-head{background:transparent;border-bottom:1px solid var(--rule);padding:10px 12px}
-  .detail-head .back{display:none}
+  /* an open appointment covers the calendar, so the way back to it is spelled out */
+  .detail-head .back{gap:6px;padding-inline:10px 14px;color:var(--accent-ink);font-weight:600}
+  .detail-head .back .back-label{display:inline}
   .detail-body{padding:8px 20px 28px}
   .detail-body .panel{border:0;border-top:1px solid var(--rule);border-radius:0}
   .detail-body .panel:first-child{border-top:0}
@@ -431,16 +480,15 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 }
 @media (max-width:899px){
   .detail-empty{display:none}
-  .summary-facts{grid-template-columns:1fr}
 }
 @media (prefers-reduced-transparency:reduce){
   .topbar,.bottomnav,.detail-head,.toast span{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper)}
   .toast span{background:var(--ink)}
 }
 @media (prefers-contrast:more){
-  .card,.panel,.summary-next,.fact{box-shadow:inset 0 0 0 1px var(--rule-strong)}
+  .card,.panel,.summary-cal{box-shadow:inset 0 0 0 1px var(--rule-strong)}
 }
 @media (prefers-reduced-motion:reduce){
-  .detail-panel,.toast span,.progress i,.btn,.card,.fab,.chip{transition:none}
+  .detail-panel,.toast span,.progress i,.btn,.card,.fab,.cal-day{transition:none}
   .skeleton i,.btn[aria-busy="true"]::after,.iconbtn[aria-busy="true"]::after{animation:none}
 }
