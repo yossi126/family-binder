@@ -417,7 +417,7 @@ input,textarea{caret-color:var(--accent)}
 .app[data-view="meds"] .fab,.app[data-view="meds"] .btn-new-desktop{display:none}
 .meds-wrap{max-width:1000px;width:100%;margin-inline:auto}
 .meds-table{background:var(--sheet);border-radius:var(--r);overflow:hidden}
-.meds-row{display:grid;grid-template-columns:92px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 92px;align-items:center;min-height:60px;
+.meds-row{display:grid;grid-template-columns:92px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 48px;align-items:center;min-height:60px;
   border-top:1px solid var(--rule)}
 /* a heavier rule where the hour changes: the eye finds "what do I take now" */
 .meds-row.new-group{border-top:2px solid var(--rule-strong)}
@@ -426,7 +426,14 @@ input,textarea{caret-color:var(--accent)}
 .meds-th > span:first-child{text-align:center}
 .meds-when{align-self:stretch;display:flex;align-items:center;justify-content:center;background:#E8EEF4;font-size:18px;font-weight:700;padding-inline:6px!important;text-align:center}
 .meds-row > .meds-actions{display:flex;align-items:center;justify-content:flex-end;padding:0 4px;min-width:48px}
-.meds-name b{display:block;font-size:16px;font-weight:700}
+.meds-name-line{display:flex;align-items:center;gap:6px;min-width:0}
+.meds-name b{font-size:16px;font-weight:700;min-width:0}
+/* sits beside the name it belongs to; opens the photos, not the form */
+.meds-cam{flex:none;border:0;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;width:32px;height:32px;display:grid;place-items:center;
+  transition:background .2s,transform .2s}
+.meds-cam:hover{background:#D7E7FB}
+.meds-cam:active{transform:scale(.94);transition-duration:.08s}
+.meds-cam svg{width:17px;height:17px}
 .meds-name small{display:block;font-size:11px;color:var(--ink-2);text-align:right;letter-spacing:.02em}
 .meds-amount{font-weight:600}
 .meds-purpose{color:var(--ink-2)}
@@ -457,6 +464,9 @@ input,textarea{caret-color:var(--accent)}
 .med-photo img{display:block;width:100%;height:100%;object-fit:contain}
 .med-photo img:not([src]){visibility:hidden}
 .med-photo .iconbtn{position:absolute;top:4px;inset-inline-end:4px;background:rgba(255,255,255,.92);min-width:36px;min-height:36px;padding:7px}
+.med-photos-view{padding:12px 16px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.med-photo.big{aspect-ratio:auto;min-height:160px;background:var(--paper)}
+.med-photo.big img{height:auto;max-height:70dvh}
 .med-photo.failed::after{content:"התמונה לא נטענה";position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--ink-2)}
 .med-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
 .med-photo-actions[hidden]{display:none}
@@ -642,7 +652,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 @page{size:A4;margin:14mm 12mm}
 @media print{
   .topbar,.bottomnav,.fab,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
-  .meds-actions,#medsNotesEdit,.meds-notes-empty{display:none!important}
+  .meds-actions,.meds-cam,#medsNotesEdit,.meds-notes-empty{display:none!important}
   html,body,.app,.main,.view{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}
   .view[hidden]{display:none!important}
   .main{padding:0!important}

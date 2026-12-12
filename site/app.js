@@ -721,12 +721,12 @@
       var newGroup = i > 0 && arr[i - 1].time !== r.time;
       return '<div class="meds-row' + (newGroup ? ' new-group' : '') + '">' +
         '<span class="meds-when">' + esc(r.time || '—') + '</span>' +
-        '<span class="meds-name"><b>' + esc(m.name) + '</b>' +
-        (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') + '</span>' +
+        '<span class="meds-name"><span class="meds-name-line"><b>' + esc(m.name) + '</b>' +
+        (m.photos.length ? '<button type="button" class="meds-cam" data-med-photos="' + esc(m.id) + '" aria-label="תמונות של ' + esc(m.name) + '" title="תמונות האריזה">' + CAMERA + '</button>' : '') +
+        '</span>' + (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') + '</span>' +
         '<span class="meds-amount">' + esc(m.amount) + '</span>' +
         '<span class="meds-purpose">' + esc(m.purpose) + '</span>' +
         '<span class="meds-actions">' +
-        (m.photos.length ? '<button type="button" class="iconbtn" data-med-edit="' + esc(m.id) + '" data-photos="1" aria-label="תמונות של ' + esc(m.name) + '" title="תמונות">' + CAMERA + '</button>' : '') +
         '<button type="button" class="iconbtn" data-med-edit="' + esc(m.id) + '" aria-label="עריכת ' + esc(m.name) + '" title="עריכה">' + I.edit + '</button>' +
         '</span></div>';
     };
@@ -775,6 +775,18 @@
     fillPhotos(box);
   }
 
+  /** The photos on their own, large: for checking a box against the list. */
+  function openMedPhotos(m) {
+    $('#dlgMedPhotosTitle').textContent = m.name;
+    var box = $('#medPhotosView');
+    box.innerHTML = m.photos.map(function (p) {
+      return '<figure class="med-photo big"><img alt="תמונת אריזה של ' + esc(m.name) + '" data-photo-src="' + esc(p.id) + '"></figure>';
+    }).join('');
+    fillPhotos(box);
+    el.dlgMedPhotos.showModal();
+    el.dlgMedPhotos.focus();
+  }
+
   // --- the form
   function timeRow(value) {
     return '<div class="med-time"><input type="time" value="' + esc(value) + '" aria-label="שעת נטילה">' +
@@ -787,7 +799,7 @@
     $('#mDayField').hidden = !weekly;
   }
 
-  function openMedForm(m, toPhotos) {
+  function openMedForm(m) {
     state.medEditing = m ? m.id : null;
     $('#dlgMedTitle').textContent = m ? 'עריכת תרופה' : 'תרופה חדשה';
     $('#mName').value = m ? m.name : '';
@@ -804,7 +816,6 @@
     renderMedPhotos();
     el.dlgMed.showModal();
     el.dlgMed.focus();
-    if (toPhotos) $('#mPhotosField').scrollIntoView({ block: 'center' });
   }
 
   /** The server's copy of the schedule becomes ours, on screen and in the cache. */
@@ -1124,10 +1135,16 @@
         el.dlgMedNotes.showModal();
         return;
       }
+      var cam = e.target.closest('[data-med-photos]');
+      if (cam) {
+        var withPhotosMed = medById(cam.dataset.medPhotos);
+        if (withPhotosMed) openMedPhotos(withPhotosMed);
+        return;
+      }
       var edit = e.target.closest('[data-med-edit]');
       if (edit) {
         var m = medById(edit.dataset.medEdit);
-        if (m) openMedForm(m, !!edit.dataset.photos);
+        if (m) openMedForm(m);
       }
     });
     window.addEventListener('afterprint', function () { document.body.classList.remove('print-photos'); });
@@ -1468,7 +1485,7 @@
     document.querySelectorAll('[data-close]').forEach(function (b) {
       b.addEventListener('click', function () { b.closest('dialog').close(); });
     });
-    [el.dlgForm, el.dlgConfirm, el.dlgMed, el.dlgMedNotes].forEach(function (d) {
+    [el.dlgForm, el.dlgConfirm, el.dlgMed, el.dlgMedNotes, el.dlgMedPhotos].forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     });
 
@@ -1719,7 +1736,7 @@
       viewAppts: $('#view-appts'), viewDocs: $('#view-docs'), viewTimeline: $('#view-timeline'),
       viewMeds: $('#view-meds'), meds: $('#meds'), medsCount: $('#medsCount'), medsNotes: $('#medsNotes'),
       medsSheet: $('#medsSheet'),
-      dlgMed: $('#dlgMed'), dlgMedNotes: $('#dlgMedNotes'),
+      dlgMed: $('#dlgMed'), dlgMedNotes: $('#dlgMedNotes'), dlgMedPhotos: $('#dlgMedPhotos'),
       tl: $('#tl'), tlCount: $('#tlCount'), tlPrintNote: $('#tlPrintNote'),
       tlFilter: $('#tlFilter'), tlMenu: $('#tlMenu'), tlSide: $('#tlSide'), tlFilterLabel: $('#tlFilterLabel'),
       generalDocs: $('#generalDocs'), q: $('#q'), qDocs: $('#qDocs'),
