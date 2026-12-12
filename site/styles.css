@@ -452,28 +452,54 @@ input,textarea{caret-color:var(--accent)}
 .freq .seg input:checked + span{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
 .freq .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 .field-label{font-size:12px;color:var(--ink-2);letter-spacing:.02em}
-.med-times{display:flex;flex-direction:column;gap:8px}
-.med-time{display:flex;align-items:center;gap:6px}
-.med-time input{flex:1}
+/* Hours sit side by side as chips, not one per row: with the photos beside
+   their buttons too, the whole form fits a screen without scrolling. */
+.med-times-row,.med-photos-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.med-times,.med-photos{display:contents}
+.med-time{display:flex;align-items:center;background:var(--paper-2);border-radius:var(--r-sm);padding-inline-end:2px}
+.med-time:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.field .med-time input{background:none;width:92px;padding-inline:10px 0;box-shadow:none}
+.med-time .iconbtn{min-width:40px;min-height:40px;padding:10px;color:var(--ink-2)}
 /* the last remaining hour cannot be removed, so its button is not offered */
-.med-time:only-child .iconbtn{visibility:hidden}
-.med-time-add{align-self:flex-start}
-.med-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
-.med-photos:empty{display:none}
-.med-photo{position:relative;margin:0;border-radius:var(--r-sm);overflow:hidden;background:var(--paper-2);aspect-ratio:4/3}
-.med-photo img{display:block;width:100%;height:100%;object-fit:contain}
+.med-time:only-child .iconbtn{display:none}
+.field .med-time:only-child input{padding-inline-end:12px}
+.med-time-add{flex:none;border:0;background:var(--accent-soft);color:var(--accent-ink);width:44px;height:44px;border-radius:var(--r-sm);display:grid;place-items:center;
+  transition:background .2s,transform .2s}
+.med-time-add:hover{background:#D7E7FB}
+.med-time-add:active{transform:scale(.94);transition-duration:.08s}
+.med-photo{position:relative;margin:0;flex:none;width:72px;height:72px;border-radius:var(--r-sm);overflow:hidden;background:var(--paper-2)}
+.med-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .med-photo img:not([src]){visibility:hidden}
-.med-photo .iconbtn{position:absolute;top:4px;inset-inline-end:4px;background:rgba(255,255,255,.92);min-width:36px;min-height:36px;padding:7px}
-.med-photos-view{padding:12px 16px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;overflow-y:auto}
-.med-photo.big{aspect-ratio:auto;min-height:160px;background:var(--paper)}
-.med-photo.big img{height:auto;max-height:70dvh}
+.med-photo .iconbtn{position:absolute;top:2px;inset-inline-end:2px;background:rgba(255,255,255,.92);min-width:32px;min-height:32px;padding:6px}
+.med-photo .iconbtn svg{width:18px;height:18px}
+.med-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
+.med-photo-actions[hidden]{display:none}
+.med-photo-hint{margin:0;font-size:13px;color:var(--ink-2)}
+.meds-sheet{display:none}
+/* pages are ready and waiting for the tap that opens the share sheet */
+.btn.is-ready{background:var(--accent);color:var(--on-accent)}
+#medForm .form-actions{grid-column:1}
+.med-remove{grid-column:2;justify-self:end;align-self:end}
+.med-remove .btn{color:var(--danger)}
+.med-remove .btn:hover{background:var(--danger-soft)}
+.med-remove .btn[hidden]{display:none}
+.form,.med-photos-view{scrollbar-width:none}
+.form::-webkit-scrollbar,.med-photos-view::-webkit-scrollbar{display:none}
+/* the photo viewer is a lightbox on every screen: centred, with its own close */
+#dlgMedPhotos{margin:auto;width:min(94vw,760px);border-radius:16px;max-height:92dvh}
+#dlgMedPhotos::backdrop{background:rgba(0,0,0,.72)}
+#dlgMedPhotos .dlg-head{position:static;border-bottom:0;min-height:0;padding:8px 8px 0 16px;padding-inline:16px 8px}
+#dlgMedPhotos .dlg-head h3{position:static;text-align:start;font-size:17px;pointer-events:auto}
+.med-photos-view{padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.med-photo.big{width:auto;height:auto;min-height:160px;background:var(--paper)}
+.med-photo.big img{height:auto;object-fit:contain;max-height:calc(92dvh - 96px)}
 .med-photo.failed::after{content:"התמונה לא נטענה";position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--ink-2)}
 .med-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
 .med-photo-actions[hidden]{display:none}
 .med-photo-hint{margin:0;font-size:13px;color:var(--ink-2)}
 .meds-sheet{display:none}
-.form-actions .med-delete{margin-inline-start:auto;color:var(--danger)}
-.form-actions .med-delete:hover{background:var(--danger-soft)}
+/* pages are ready and waiting for the tap that opens the share sheet */
+.btn.is-ready{background:var(--accent);color:var(--on-accent)}
 .form-actions .btn[hidden]{display:none}
 @media screen and (max-width:700px){
   /* the table becomes a list: the hour on the side, the three facts stacked */
@@ -560,7 +586,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   /* Only the appointment form becomes a screen. A confirmation is a short
      question and stays a sheet at the bottom; stretching it to the full height
      left a large empty area under two buttons. */
-  #dlgForm[open]{max-height:none;height:100dvh;border-radius:0;margin:0}
+  #dlgForm[open],#dlgMed[open]{max-height:none;height:100dvh;border-radius:0;margin:0}
 
   .dlg-head{padding:0 8px;min-height:52px;gap:8px;
     padding-top:env(safe-area-inset-top,0px);
@@ -581,7 +607,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
      duplicate of the same two actions. Scoped to #form — the confirm dialog
      reuses .form-actions and has no header to fall back on, so hiding those
      left it with no way to confirm or cancel. */
-  #form .form-actions{display:none}
+  #form .form-actions,#medForm .form-actions{display:none}
+  .med-remove{grid-column:1;justify-self:center}
   /* A confirmation is a choice, so its two buttons share the width evenly. */
   .confirm .form-actions .btn{flex:1;min-height:46px}
 }

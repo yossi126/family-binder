@@ -877,7 +877,7 @@
 
     var imgs = [].slice.call(el.medsSheet.querySelectorAll('img[data-photo-src]'));
     var loaded = 0;
-    var label = btn.lastChild;
+    var label = btn.querySelector('.lbl');
     var original = label.textContent;
     var step = function () { label.textContent = ' טוען תמונות ' + loaded + '/' + imgs.length; };
     if (imgs.length) step();
@@ -893,8 +893,245 @@
     })).then(function () {
       label.textContent = original;
       document.body.classList.add('print-photos');
+      // Not cleared on "afterprint": iOS fires that as soon as its dialog
+      // opens, before the page is laid out, and the photo page vanished from
+      // the printout. The next touch on the page — which cannot happen while
+      // the print dialog is up — switches it off instead.
+      document.addEventListener('pointerdown', function off() {
+        document.removeEventListener('pointerdown', off, true);
+        document.body.classList.remove('print-photos');
+      }, true);
       window.print();
     }));
+  }
+
+  // --- printing where the browser cannot print at all
+  /**
+   * A site opened from the iPhone home screen has no print dialog: print() is
+   * simply ignored there. The pages are drawn onto canvases instead and handed
+   * to the share sheet, which offers Print and Save to Files.
+   */
+  function isStandalone() {
+    return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  }
+
+  function drawMedsPages(images) {
+    var W = 1240, H = 1754, M = 64, R = W - M;
+    var FONT = '"Heebo", -apple-system, system-ui, Arial, sans-serif';
+    var INK = '#1F2A37', SOFT = '#48484A', BAND = '#E8EEF4', RULE = '#C9D3DC', RULE2 = '#8FA0B0';
+    var COL = { time: 140, name: 420, amount: 290 };
+    COL.purpose = W - 2 * M - COL.time - COL.name - COL.amount;
+    var pages = [], ctx, y;
+
+    function newPage() {
+      var cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      ctx = cv.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+      ctx.textBaseline = 'top';
+      pages.push(cv);
+      y = M;
+    }
+    function font(size, weight) { ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT; }
+    function wrap(str, maxW) {
+      var out = [], line = '';
+      String(str || '').split(/\s+/).filter(Boolean).forEach(function (word) {
+        var next = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(next).width > maxW) { out.push(line); line = word; }
+        else line = next;
+      });
+      if (line) out.push(line);
+      return out;
+    }
+    function put(str, xRight, yTop, color, ltr) {
+      ctx.direction = ltr ? 'ltr' : 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = color || INK;
+      ctx.fillText(str, xRight, yTop);
+    }
+    function rule(yy, strong) {
+      ctx.fillStyle = strong ? RULE2 : RULE;
+      ctx.fillRect(M, yy, W - 2 * M, strong ? 3 : 1);
+    }
+    function band(h, label, size) {
+      ctx.fillStyle = BAND; ctx.fillRect(M, y, W - 2 * M, h);
+      font(size, 700); put(label, R - 16, y + (h - size) / 2 - 2);
+      y += h;
+    }
+    function tableHead() {
+      ctx.fillStyle = BAND; ctx.fillRect(M, y, W - 2 * M, 44);
+      font(19, 700);
+      ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillStyle = INK;
+      ctx.fillText('מתי', R - COL.time / 2, y + 11);
+      put('התרופה', R - COL.time - 16, y + 11);
+      put('כמה לקחת', R - COL.time - COL.name - 16, y + 11);
+      put('למה משמשת', R - COL.time - COL.name - COL.amount - 16, y + 11);
+      y += 44;
+    }
+    function room(h, again) { if (y + h > H - M) { newPage(); if (again) again(); } }
+
+    // ---- page one: the schedule
+    newPage();
+    font(44, 700); put('סדר התרופות', R, y); y += 60;
+    font(20, 400); put(el.medsCount.textContent, R, y, SOFT); y += 44;
+    tableHead();
+
+    function row(r, i, arr, weekly) {
+      var m = r.med;
+      font(26, 700); var nameLines = wrap(m.name, COL.name - 32);
+      font(14, 400); var genLines = wrap(m.generic, COL.name - 32);
+      font(22, 600); var amtLines = wrap(m.amount, COL.amount - 32);
+      font(22, 400); var purLines = wrap(m.purpose, COL.purpose - 32);
+      var h = Math.max(nameLines.length * 32 + genLines.length * 19, amtLines.length * 28, purLines.length * 28, 40) + 22;
+      room(h, tableHead);
+      ctx.fillStyle = BAND; ctx.fillRect(R - COL.time, y, COL.time, h);
+      rule(y, i > 0 && arr[i - 1].time !== r.time);
+      font(weekly ? 22 : 28, 700);
+      ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillStyle = INK;
+      ctx.fillText(r.time || '—', R - COL.time / 2, y + (h - (weekly ? 22 : 28)) / 2 - 2);
+      var ty = y + 11;
+      font(26, 700); nameLines.forEach(function (l) { put(l, R - COL.time - 16, ty); ty += 32; });
+      font(14, 400); genLines.forEach(function (l) { put(l, R - COL.time - 16, ty, SOFT, true); ty += 19; });
+      ty = y + 13;
+      font(22, 600); amtLines.forEach(function (l) { put(l, R - COL.time - COL.name - 16, ty); ty += 28; });
+      ty = y + 13;
+      font(22, 400); purLines.forEach(function (l) { put(l, R - COL.time - COL.name - COL.amount - 16, ty, SOFT); ty += 28; });
+      y += h;
+    }
+    medRows(false).forEach(function (r, i, arr) { row(r, i, arr, false); });
+    var weekly = medRows(true);
+    if (weekly.length) {
+      room(52 + 70);
+      rule(y, true);
+      band(52, 'פעם בשבוע בלבד, לא בכל יום', 24);
+      weekly.forEach(function (r, i, arr) { row(r, i, arr, true); });
+    }
+    rule(y, false);
+    y += 18;
+    font(19, 400);
+    state.meds.notes.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (note) {
+      wrap(note, W - 2 * M).forEach(function (l) { room(27); put(l, R, y); y += 27; });
+      y += 6;
+    });
+
+    // ---- the photo pages: every medication once
+    if (images) {
+      newPage();
+      font(34, 700); put('סדר התרופות – תמונות האריזות', R, y); y += 56;
+      var GAP = 20, CW = (W - 2 * M - GAP) / 2, PH = 250;
+      var parts = [['בוקר', []], ['צהריים', []], ['ערב', []], ['פעם בשבוע בלבד', []]];
+      state.meds.items.forEach(function (m) {
+        var t = m.times[0] || '';
+        parts[m.weekly ? 3 : t < '12:00' ? 0 : t < '16:00' ? 1 : 2][1].push(m);
+      });
+      var measure = function (m) {
+        font(24, 700); var n = wrap(m.name, CW - 32);
+        font(20, 600); var a = wrap(m.amount, CW - 32);
+        font(18, 400); var t = wrap(m.times.join(' · ') + (m.purpose ? ' · ' + m.purpose : ''), CW - 32);
+        return { n: n, a: a, t: t, h: 16 + PH + 12 + n.length * 30 + (m.generic ? 18 : 0) + a.length * 26 + t.length * 24 + 16 };
+      };
+      var card = function (m, x, top, h, mm) {
+        ctx.strokeStyle = RULE; ctx.lineWidth = 2; ctx.strokeRect(x + 1, top + 1, CW - 2, h - 2);
+        var pics = m.photos.map(function (p) { return images[p.id]; }).filter(Boolean).slice(0, 3);
+        if (!pics.length) {
+          font(18, 400); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillStyle = '#6E6E73';
+          ctx.fillText('אין תמונה', x + CW / 2, top + 16 + PH / 2 - 9);
+        }
+        var slot = (CW - 32 - (pics.length - 1) * 10) / (pics.length || 1);
+        pics.forEach(function (img, k) {
+          var s = Math.min(slot / img.naturalWidth, PH / img.naturalHeight);
+          var w = img.naturalWidth * s, hh = img.naturalHeight * s;
+          ctx.drawImage(img, x + 16 + k * (slot + 10) + (slot - w) / 2, top + 16 + (PH - hh) / 2, w, hh);
+        });
+        var ty = top + 16 + PH + 12, xr = x + CW - 16;
+        font(24, 700); mm.n.forEach(function (l) { put(l, xr, ty); ty += 30; });
+        if (m.generic) { font(13, 400); put(m.generic, xr, ty, SOFT, true); ty += 18; }
+        font(20, 600); mm.a.forEach(function (l) { put(l, xr, ty); ty += 26; });
+        font(18, 400); mm.t.forEach(function (l) { put(l, xr, ty, SOFT); ty += 24; });
+      };
+      parts.forEach(function (part) {
+        var list = part[1];
+        for (var i = 0; i < list.length; i += 2) {
+          var m1 = measure(list[i]);
+          var m2 = list[i + 1] ? measure(list[i + 1]) : null;
+          var h = Math.max(m1.h, m2 ? m2.h : 0);
+          room((i === 0 ? 58 : 0) + h + GAP);
+          if (i === 0) { band(44, part[0], 22); y += 14; }
+          // in a right-to-left sheet the first card is the right-hand one
+          card(list[i], M + CW + GAP, y, h, m1);
+          if (m2) card(list[i + 1], M, y, h, m2);
+          y += h + GAP;
+        }
+      });
+    }
+    return pages;
+  }
+
+  /** Pages as image files, ready for the share sheet. */
+  function medsPageFiles(withPhotos) {
+    var ids = [];
+    if (withPhotos) state.meds.items.forEach(function (m) { m.photos.forEach(function (p) { ids.push(p.id); }); });
+    var images = withPhotos ? {} : null;
+    var fonts = document.fonts && document.fonts.load
+      ? Promise.all([document.fonts.load('700 26px Heebo'), document.fonts.load('400 20px Heebo'), document.fonts.load('600 22px Heebo')]).catch(function () {})
+      : Promise.resolve();
+    return Promise.all([fonts].concat(ids.map(function (id) {
+      return loadPhoto(id).then(function (url) {
+        return new Promise(function (ready) {
+          var img = new Image();
+          img.onload = function () { images[id] = img; ready(); };
+          img.onerror = ready;
+          img.src = url;
+        });
+      }, function () { /* a photo that will not load is left out of the sheet */ });
+    }))).then(function () {
+      var pages = drawMedsPages(images);
+      return Promise.all(pages.map(function (cv, i) {
+        return new Promise(function (done) {
+          cv.toBlob(function (blob) {
+            done(new File([blob], 'סדר-תרופות-' + (i + 1) + '.jpg', { type: 'image/jpeg' }));
+          }, 'image/jpeg', 0.92);
+        });
+      }));
+    });
+  }
+
+  /**
+   * The share sheet must open straight from a tap. Preparing the pages can
+   * outlast that permission, so when the first attempt is refused the button
+   * keeps the finished pages and a second tap opens the sheet at once.
+   */
+  function shareMedsPages(btn, withPhotos) {
+    var label = btn.querySelector('.lbl');
+    var open = function (files) {
+      return navigator.share({ files: files, title: 'סדר התרופות' }).then(function () { return true; }, function (err) {
+        return err && err.name === 'AbortError';
+      });
+    };
+    var reset = function () {
+      btn._files = null;
+      btn.classList.remove('is-ready');
+      if (btn.dataset.label) label.textContent = btn.dataset.label;
+    };
+    if (btn._files) {
+      var files = btn._files;
+      reset();
+      open(files);
+      return;
+    }
+    busy(btn, medsPageFiles(withPhotos).then(function (files) {
+      if (!navigator.canShare || !navigator.canShare({ files: files })) {
+        toast('אי אפשר להדפיס מכאן. פתח את האתר ב-Safari כדי להדפיס.');
+        return;
+      }
+      return open(files).then(function (done) {
+        if (done) return;
+        btn._files = files;
+        btn.dataset.label = label.textContent;
+        label.textContent = ' מוכן, לחץ שוב';
+        btn.classList.add('is-ready');
+      });
+    }, handleErr));
   }
 
   function renderAll() {
@@ -1127,9 +1364,16 @@
     // --- medications: add, edit, remove, notes, photos, print
     el.viewMeds.addEventListener('click', function (e) {
       if (e.target.closest('#medsAdd')) { openMedForm(null); return; }
-      if (e.target.closest('#medsPrint')) { window.print(); return; }
+      var plain = e.target.closest('#medsPrint');
+      if (plain) {
+        if (isStandalone()) shareMedsPages(plain, false); else window.print();
+        return;
+      }
       var withPhotos = e.target.closest('#medsPrintPhotos');
-      if (withPhotos) { printMedsWithPhotos(withPhotos); return; }
+      if (withPhotos) {
+        if (isStandalone()) shareMedsPages(withPhotos, true); else printMedsWithPhotos(withPhotos);
+        return;
+      }
       if (e.target.closest('#medsNotesEdit')) {
         $('#mNotes').value = state.meds.notes;
         el.dlgMedNotes.showModal();
@@ -1147,7 +1391,6 @@
         if (m) openMedForm(m);
       }
     });
-    window.addEventListener('afterprint', function () { document.body.classList.remove('print-photos'); });
 
     $('#mDaily').addEventListener('change', syncMedFreq);
     $('#mWeekly').addEventListener('change', syncMedFreq);
@@ -1186,7 +1429,8 @@
       var items = state.meds.items.slice();
       var at = items.map(function (x) { return x.id; }).indexOf(state.medEditing);
       if (state.medEditing && at >= 0) items[at] = med; else items.push(med);
-      saveMeds(items, state.meds.notes, $('#btnMedSave'), function () {
+      // the phone saves from the header button, the desktop from the footer one
+      saveMeds(items, state.meds.notes, e.submitter || $('#btnMedSave'), function () {
         el.dlgMed.close();
         toast('סדר התרופות עודכן');
       });
