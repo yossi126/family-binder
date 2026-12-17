@@ -2003,10 +2003,23 @@
     });
     window.addEventListener('hashchange', applyHash);
 
+    // a menu closes on a tap anywhere outside it, and on Escape
+    document.addEventListener('pointerdown', function (e) {
+      document.querySelectorAll('details.menu[open]').forEach(function (m) {
+        if (!m.contains(e.target)) m.open = false;
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach(function (m) { m.open = false; });
+    });
+
     // --- medications: add, edit, remove, notes, photos, print
     el.viewMeds.addEventListener('click', function (e) {
       if (e.target.closest('#medsAdd')) { openMedForm(null); return; }
       var plain = e.target.closest('#medsPrint');
+      // a browser print leaves the page; the menu should not be open on return.
+      // On the iPhone the menu stays open: its item turns into "ready, tap again".
+      if ((plain || e.target.closest('#medsPrintPhotos')) && !isStandalone()) $('#medsPrintMenu').open = false;
       if (plain) {
         if (isStandalone()) shareMedsPages(plain, false); else printMedsOnePage(plain);
         return;

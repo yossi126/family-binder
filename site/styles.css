@@ -450,16 +450,35 @@ input,textarea{caret-color:var(--accent)}
 .tl-filter summary .chev{color:var(--ink-3);transition:transform .25s var(--ease-out)}
 .tl-filter[open] summary .chev{transform:rotate(180deg)}
 .tl-menu{position:absolute;z-index:15;top:calc(100% + 6px);inset-inline-start:0;min-width:260px;max-height:min(60vh,440px);overflow-y:auto;
-  background:var(--sheet);border-radius:var(--r);box-shadow:var(--shadow-3);padding:6px}
-.tl-opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:var(--r-xs);cursor:pointer}
-.tl-opt:hover{background:var(--paper)}
-.tl-opt input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
-.tl-opt i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--spec-line)}
-.tl-opt span{flex:1;min-width:0}
-.tl-opt small{font-size:13px;color:var(--ink-2)}
-.tl-menu-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--rule);margin-top:4px;padding-top:4px}
-.tl-menu-foot button{border:0;background:none;color:var(--accent-ink);font-weight:600;min-height:40px;padding:0 10px;border-radius:var(--r-xs)}
-.tl-menu-foot button:hover{background:var(--accent-soft)}
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule-strong) transparent;
+  background:var(--sheet);border-radius:var(--r);box-shadow:var(--shadow-3);padding:6px 6px 0;
+  transform-origin:top right;animation:menu-in .18s var(--ease-out)}
+.tl-menu::-webkit-scrollbar{width:6px}
+.tl-menu::-webkit-scrollbar-thumb{border:0;background:var(--rule-strong)}
+/* one row per specialty: an iOS round check, the specialty's colour dot, the
+   name and its count. The row itself tints when picked, so the choice reads
+   from across the list, not only from the small check. */
+.tl-opt{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:8px;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:background .15s}
+.tl-opt + .tl-opt{margin-top:1px}
+.tl-opt:active{background:var(--pressed)}
+.tl-opt:has(input:checked){background:var(--accent-soft)}
+.tl-opt input{flex:none;-webkit-appearance:none;appearance:none;width:22px;height:22px;margin:0;border-radius:50%;
+  border:1.5px solid var(--rule-strong);background:var(--sheet) center/14px no-repeat;cursor:pointer;
+  transition:background-color .15s,border-color .15s}
+.tl-opt input:checked{border-color:var(--accent);background-color:var(--accent);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.tl-opt input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tl-opt i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--spec-line)}
+.tl-opt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-opt:has(input:checked) span{font-weight:600}
+.tl-opt small{flex:none;min-width:20px;text-align:center;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+@media (hover:hover){ .tl-opt:not(:has(input:checked)):hover{background:var(--paper)} }
+/* the reset stays in view at the bottom however long the list scrolls */
+.tl-menu-foot{position:sticky;bottom:0;display:flex;justify-content:flex-end;margin:6px -6px 0;padding:4px 6px 6px;
+  background:var(--sheet);box-shadow:0 -1px 0 var(--rule)}
+.tl-menu-foot button{border:0;background:none;color:var(--accent-ink);font-weight:600;min-height:40px;padding:0 12px;border-radius:8px}
+@media (hover:hover){ .tl-menu-foot button:hover{background:var(--accent-soft)} }
 .tl-menu-foot button:disabled{color:var(--ink-past);cursor:default;background:none}
 /* wide screens: the same checklist stands beside the axis instead of hiding
    behind a button, since the margin is otherwise empty */
@@ -748,10 +767,6 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   /* medications: the two print actions share one row at equal width, and the
      primary "add" spans the row beneath, right above the list it adds to —
      instead of three capsules wrapping into two ragged rows */
-  .meds-wrap .tl-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .meds-wrap .tl-tools .btn{min-width:0;padding-inline:8px;gap:6px;font-size:15px;white-space:nowrap}
-  .meds-wrap .tl-tools .btn .lbl{overflow:hidden;text-overflow:ellipsis}
-  .meds-wrap #medsAdd{grid-column:1 / -1;font-size:17px}
 }
 @media (max-width:899px){
   .detail-empty{display:none}
@@ -771,6 +786,51 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .app.nav-min .bottomnav button[aria-current="page"]{animation:none}
   .skeleton i,.btn[aria-busy="true"]::after,.iconbtn[aria-busy="true"]::after{animation:none}
 }
+
+/* ---------- page actions: round icons beside the title ----------
+   iOS navigation-bar style. The secondary icon sits on the system fill with
+   the tinted glyph; the one primary action per page is the filled blue disc.
+   An icon-only print button grows into a labelled capsule while it waits for
+   the second tap that opens the share sheet. */
+.page-head.has-actions{flex-wrap:nowrap;align-items:center}
+.page-head.has-actions > div:first-child{min-width:0}
+.head-actions{display:flex;align-items:center;gap:10px;flex:none}
+.round-btn{position:relative;flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--paper-2);color:var(--accent-ink);font-weight:600;cursor:pointer;
+  transition:background .2s,color .2s,transform .2s var(--ease-out);-webkit-tap-highlight-color:transparent}
+.round-btn:active{transform:scale(.94);transition-duration:.08s}
+.round-btn.primary{background:var(--accent);color:var(--on-accent)}
+@media (hover:hover){
+  .round-btn:hover{background:rgba(118,118,128,.2)}
+  .round-btn.primary:hover{background:var(--accent-ink)}
+}
+.round-btn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.round-btn.is-ready{width:auto;border-radius:999px;padding:0 16px 0 14px;background:var(--accent);color:var(--on-accent)}
+.round-btn.is-ready .lbl{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+.round-btn[aria-busy="true"]{pointer-events:none}
+.round-btn[aria-busy="true"] > svg{visibility:hidden}
+.round-btn[aria-busy="true"]::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;
+  border:2px solid var(--ink-3);border-top-color:var(--accent);animation:spin .7s linear infinite}
+/* a details-based menu: native toggle and keyboard, positioned under its icon */
+.menu{position:relative}
+.menu > summary{list-style:none}
+.menu > summary::-webkit-details-marker{display:none}
+.menu[open] > summary{background:rgba(118,118,128,.2)}
+.menu-pop{position:absolute;z-index:15;top:calc(100% + 8px);inset-inline-end:0;min-width:230px;
+  background:var(--sheet);border-radius:var(--r);box-shadow:var(--shadow-3);padding:6px;
+  transform-origin:top left;animation:menu-in .18s var(--ease-out)}
+@keyframes menu-in{from{opacity:0;transform:scale(.95)}}
+.menu-pop button{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;
+  border:0;background:none;border-radius:var(--r-xs);text-align:start;font-size:16px;color:var(--ink);
+  -webkit-tap-highlight-color:transparent}
+.menu-pop button + button{box-shadow:0 -1px 0 var(--rule)}
+.menu-pop button svg{flex:none;color:var(--accent-ink)}
+.menu-pop button:active{background:var(--pressed)}
+@media (hover:hover){ .menu-pop button:hover{background:var(--paper)} }
+.menu-pop button.is-ready{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.menu-pop button[aria-busy="true"]{opacity:.6;pointer-events:none}
+@media (prefers-reduced-motion:reduce){ .menu-pop{animation:none} }
 
 /* ---------- more: the pages behind the tab bar's last tab ---------- */
 .more-wrap,.pet-wrap{max-width:900px;width:100%;margin-inline:auto}
@@ -795,7 +855,6 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .app[data-view="pet"] .btn-new,.app[data-view="more"] .btn-new{display:none}
 
 /* ---------- pet: treatment log ---------- */
-.pet-tools{display:flex;gap:8px;flex-wrap:wrap}
 .pet-wrap > .panel{margin-bottom:14px}
 .pet-status{padding:14px 16px 6px}
 .pet-due li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
@@ -863,7 +922,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   /* the plain schedule: only the drawn page, already shrunk to one sheet */
   body.print-onepage .meds-wrap > *{display:none!important}
   body.print-onepage .meds-wrap > .meds-onepage{display:block!important;width:100%;height:auto;max-height:269mm;object-fit:contain}
-  .topbar,.bottomnav,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
+  .topbar,.bottomnav,.tl-tools,.head-actions,.tl-side,.toast,.banner,.chev,dialog,
   .meds-actions,.meds-cam,#medsNotesEdit,.meds-notes-empty{display:none!important}
   html,body,.app,.main,.view{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}
   .view[hidden]{display:none!important}
