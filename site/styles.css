@@ -677,7 +677,11 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
 /* ---------- print: the timeline or the medication schedule as a clean page ---------- */
 @page{size:A4;margin:14mm 12mm}
+.meds-onepage{display:none}
 @media print{
+  /* the plain schedule: only the drawn page, already shrunk to one sheet */
+  body.print-onepage .meds-wrap > *{display:none!important}
+  body.print-onepage .meds-wrap > .meds-onepage{display:block!important;width:100%;height:auto;max-height:269mm;object-fit:contain}
   .topbar,.bottomnav,.fab,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
   .meds-actions,.meds-cam,#medsNotesEdit,.meds-notes-empty{display:none!important}
   html,body,.app,.main,.view{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}

@@ -912,6 +912,37 @@
     }));
   }
 
+  /**
+   * The plain schedule, printed as the one drawn page: the browser's own
+   * layout cannot be told to shrink to a single sheet, the drawing can.
+   */
+  function printMedsOnePage(btn) {
+    busy(btn, loadPageFonts().then(function () {
+      var url = drawMedsPages(null, 2)[0].toDataURL('image/png');
+      // Created here, with its picture, so the page never holds an empty image.
+      var img = el.medsSheet.parentNode.querySelector('.meds-onepage');
+      if (!img) {
+        img = document.createElement('img');
+        img.className = 'meds-onepage';
+        img.alt = '';
+        img.setAttribute('aria-hidden', 'true');
+        el.medsSheet.parentNode.appendChild(img);
+      }
+      return new Promise(function (ready) {
+        img.onload = img.onerror = ready;
+        img.src = url;
+      });
+    }).then(function () {
+      document.body.classList.add('print-onepage');
+      // Cleared on the next touch, not on "afterprint" (see printMedsWithPhotos).
+      document.addEventListener('pointerdown', function off() {
+        document.removeEventListener('pointerdown', off, true);
+        document.body.classList.remove('print-onepage');
+      }, true);
+      window.print();
+    }));
+  }
+
   // --- printing where the browser cannot print at all
   /**
    * A site opened from the iPhone home screen has no print dialog: print() is
@@ -922,8 +953,15 @@
     return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   }
 
-  function drawMedsPages(images) {
+  /**
+   * The schedule is always one page: it is measured in a dry run first, then
+   * drawn scaled down just enough to fit. `k` multiplies the resolution
+   * (2 for the print dialog, where 150 dpi text looks soft).
+   */
+  function drawMedsPages(images, k) {
+    k = k || 1;
     var W = 1240, H = 1754, M = 64, R = W - M;
+    var limit = H - M;
     var FONT = '"Heebo", -apple-system, system-ui, Arial, sans-serif';
     var INK = '#1F2A37', SOFT = '#48484A', BAND = '#E8EEF4', RULE = '#C9D3DC', RULE2 = '#8FA0B0';
     var COL = { time: 140, name: 420, amount: 290 };
@@ -932,9 +970,10 @@
 
     function newPage() {
       var cv = document.createElement('canvas');
-      cv.width = W; cv.height = H;
+      cv.width = W * k; cv.height = H * k;
       ctx = cv.getContext('2d');
-      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W * k, H * k);
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.textBaseline = 'top';
       pages.push(cv);
       y = M;
@@ -975,10 +1014,21 @@
       put('למה משמשת', R - COL.time - COL.name - COL.amount - 16, y + 11);
       y += 44;
     }
-    function room(h, again) { if (y + h > H - M) { newPage(); if (again) again(); } }
+    function room(h, again) { if (y + h > limit) { newPage(); if (again) again(); } }
 
-    // ---- page one: the schedule
+    // ---- page one: the schedule, measured, then drawn to fit
+    var probe = document.createElement('canvas').getContext('2d');
+    probe.textBaseline = 'top';
+    ctx = probe; y = M; limit = Infinity;
+    schedule();
+    var s = Math.min(1, (H - 2 * M) / (y - M));
     newPage();
+    ctx.setTransform(k * s, 0, 0, k * s, W * k * (1 - s) / 2, M * k * (1 - s));
+    schedule();
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    limit = H - M;
+
+    function schedule() {
     font(44, 700); put('סדר התרופות', R, y); y += 60;
     font(20, 400); put(el.medsCount.textContent, R, y, SOFT); y += 44;
     tableHead();
@@ -1020,6 +1070,8 @@
       wrap(note, W - 2 * M).forEach(function (l) { room(27); put(l, R, y); y += 27; });
       y += 6;
     });
+
+    }
 
     // ---- the photo pages: every medication once
     if (images) {
@@ -1470,7 +1522,7 @@
       if (e.target.closest('#medsAdd')) { openMedForm(null); return; }
       var plain = e.target.closest('#medsPrint');
       if (plain) {
-        if (isStandalone()) shareMedsPages(plain, false); else window.print();
+        if (isStandalone()) shareMedsPages(plain, false); else printMedsOnePage(plain);
         return;
       }
       var withPhotos = e.target.closest('#medsPrintPhotos');
