@@ -1,6 +1,6 @@
 # handoff — family-binder
 
-עודכן: 2026-12-12, סשן 3 (תצוגת חודש, ציר זמן, תרופות).
+עודכן: 2026-12-17, סשן 4 (עיצוב בסגנון iOS 26, סרגל לשוניות, workflow על Node 24).
 
 ## איפה אנחנו
 
@@ -11,7 +11,7 @@
 | 2 Frontend | ✅ אומת חי ב-390/1280 (Playwright) |
 | 3 מיגרציה מהבוט | ✅ 13 תורים · 13 תיקיות · 11 מסמכים `missing` · 7 הערות · 13→13 אירועים ביומן (0 כפולים) |
 | 4 GitHub Pages | ✅ חי, CORS אומת מה-origin האמיתי |
-| עיצוב | ✅ Heebo בלבד · מצב כהה הוסר · פלטת iOS (כחול מערכת, `#F2F2F7`) |
+| עיצוב | ✅ חי (`b61e294`, `68e6cfd`). iOS 26: גופן מערכת (SF) במכשירי Apple ו-Heebo כגיבוי, גוף 17px, כותרות 34px, סרגל לשוניות צף מזכוכית שמתכווץ בגלילה, "+" בסרגל העליון. בהיר בלבד; הצבעים טוקנים, כך שמצב כהה הוא בלוק אחד. 🟡 לא נבדק באייפון |
 | S5 בדיקה באייפון | 🟡 ראשוני תקין (המשתמש). מצלמה/HEIC/מסך-הבית עדיין אצלו |
 | תיעוד למשתמש | ✅ `docs/user-guide.md` |
 | צפייה/שיתוף של הקובץ עצמו | ✅ `documents.fetch`, backend `@8` |
@@ -100,6 +100,13 @@ git push origin main       # .github/workflows/pages.yml מפרסם את site/
 - **`clasp` לא ב-PATH של המשתמש.** הוא מותקן בסביבת ה-npm הפרטית של אפליקציית
   Claude; מהטרמינל של המשתמש הפקודה לא נמצאת. להריץ מכלי ה-Bash של הסשן. `clasp
   login` הופעל כך ב-2026-12-12 והמשתמש אישר את הקישור בדפדפן; ההתחברות נשמרת.
+- **`gh` מותקן** (`C:\Program Files\GitHub CLI\gh.exe`, מחובר כ-yossi126) אבל לא ב-PATH
+  של סשן שנפתח לפני ההתקנה. ב-PowerShell: לטעון את ה-PATH מחדש מ-Machine+User.
+- **פריסת Pages שנכשלה ב-"No artifacts named github-pages"** היא תקלה זמנית אצל GitHub.
+  לא לשנות קוד: `gh run rerun <run-id> --repo yossi126/family-binder`.
+- **תצוגה מקומית עם נתונים בדויים:** עותק של `site/` בתיקיית scratch, עם `config.js` של
+  stub (ראה למטה). `.claude/launch.json` נדרס מבחוץ (כנראה OneDrive) — רשומה שמוסיפים
+  לו עלולה להיעלם; השרת שכבר רץ ממשיך לעבוד.
 - **`git commit` נכשל ב-OneDrive** ("unable to append to .git/logs/HEAD"). עוקפים
   לפקודה בודדת: `git -c windows.appendAtomically=false commit ...` (וגם `push`).
 - **מסמכי JSON בלשונית `meta`:** `medications` (`{items[], notes, updated_at}`;
