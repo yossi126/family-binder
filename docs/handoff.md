@@ -26,7 +26,7 @@
 | חיית מחמד (`#/pet`) | ✅ backend `@11` חי, 16 ביקורים יובאו (2022–2026) + מחירון 4 טיפולים. 🟡 ה-UI נבדק רק על עותק דמה; לא נבדק מול הנתונים האמיתיים / באייפון |
 | לשונית "עוד" (`#/more`) | ✅ מחליפה את "מסמכים" בטלפון כשה-backend מחזיר `pet`; מובילה למסמכים כלליים ולחיית המחמד |
 | מסמכים לפי נושא | ✅ עמודה `topic` ב-documents (`pet` / `insurance`), תיקייה לכל נושא נוצרת בשימוש הראשון. אומת חי (העלאה, דחיית נושא לא חוקי, מחיקה) |
-| ביטוחים | ⬜ **הבא.** פוליסות + מסמכים (`topic=insurance` כבר נתמך בשרת) |
+| ביטוחים (`#/insurance`) | ✅ backend `@12` חי, אומת ב-API. שורה לכל תקופה (`insurance`), item_id מאחד תקופות; התקופה עם ההתחלה המאוחרת = נוכחית, השאר היסטוריה. מסמכים לתקופה (`ref_id`). 🟡 ריק — המשתמש מזין דרך האתר; UI נבדק רק על דמה |
 | רכב | ⬜ אחרי ביטוחים |
 | רשימת משימות (to-do) | ⬜ ממתין להחלטות עיצוב (ראה progress) |
 
@@ -39,7 +39,7 @@
 | Apps Script scriptId | `1PLyZP7Vl-dtaOPodtCE3oeC1q5-76oY0QMmVtcNCa95Tk2dCuh2Mn4Hj` |
 | deployment id | `AKfycbwohxgzwAZOILyiA2GnO6WY35nK1hZU-bHx0txYKnOfrVhIGp5zE_ePL2kSViIM4WHj` |
 | `/exec` URL | ב-`site/config.js` וב-`backend/.exec-url` |
-| deployment version חי | `@11` ("pet treatment log + document topics") |
+| deployment version חי | `@12` ("insurance periods + docs per period") |
 | PIN | **רק** ב-Script Properties + `backend/.pin` (git-ignored). לא בצ'אט. |
 
 ## פקודות

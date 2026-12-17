@@ -94,12 +94,12 @@ function actPetVisitDelete_(req) {
   return { id: id };
 }
 
-/** The documents tab predates its `topic` column; write the header once. */
+/** The documents tab predates its `topic` and `ref_id` columns; write their headers once. */
 function ensureDocsHeader_() {
   var sh = tab_(TAB_DOCS);
   var cols = COLS[TAB_DOCS];
-  var cell = sh.getRange(1, cols.length);
-  if (str_(cell.getDisplayValue()) !== cols[cols.length - 1]) {
-    cell.setValue(cols[cols.length - 1]).setFontWeight('bold');
+  var header = sh.getRange(1, 1, 1, cols.length);
+  if (header.getDisplayValues()[0].join('|') !== cols.join('|')) {
+    header.setValues([cols]).setFontWeight('bold');
   }
 }

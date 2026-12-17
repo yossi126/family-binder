@@ -45,6 +45,7 @@
       <button type="button" data-nav="meds">תרופות</button>
       <button type="button" data-nav="docs">מסמכים כלליים</button>
       <button type="button" data-nav="pet" class="pet-name-label">חיית מחמד</button>
+      <button type="button" data-nav="insurance">ביטוחים</button>
     </nav>
     <span class="spacer"></span>
     <button type="button" class="btn primary btn-new" id="btnNew">
@@ -193,6 +194,22 @@
       <div class="more-wrap">
         <div class="page-head"><div><h2>עוד</h2></div></div>
         <div class="panel more-list" id="moreList"></div>
+      </div>
+    </section>
+
+    <!-- ===== insurance: one card per insurance, its periods behind it ===== -->
+    <section class="view" id="view-insurance" hidden>
+      <div class="pet-wrap">
+        <div id="insList">
+          <div class="page-head has-actions">
+            <div><h2>ביטוחים</h2><p id="insCount"></p></div>
+            <div class="head-actions">
+              <button type="button" class="round-btn primary" id="insAdd" aria-label="ביטוח חדש" title="ביטוח חדש"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            </div>
+          </div>
+          <div class="cards" id="insCards"></div>
+        </div>
+        <div id="insDetail" hidden></div>
       </div>
     </section>
 
@@ -385,6 +402,37 @@
         <button type="button" class="btn ghost" data-close>ביטול</button>
       </div>
       <div class="med-remove"><button type="button" class="btn small ghost" id="btnPetDelete" hidden>מחיקת הביקור</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgIns">
+    <div class="dlg-head">
+      <button type="button" class="btn ghost head-cancel" data-close>ביטול</button>
+      <h3 id="dlgInsTitle">ביטוח חדש</h3>
+      <button type="submit" class="btn primary head-save" form="insForm">שמור</button>
+      <button type="button" class="iconbtn head-close" data-close aria-label="סגור"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="form" id="insForm">
+      <div class="pair-row full" id="iKindRow">
+        <div class="field pair"><label for="iKind">סוג</label>
+          <select id="iKind">
+            <option value="car">ביטוח רכב</option><option value="home">ביטוח דירה</option>
+            <option value="pet">ביטוח חיית מחמד</option><option value="care">ביטוח סיעודי</option>
+            <option value="license">רישיון רכב</option><option value="other">אחר</option>
+          </select></div>
+        <div class="field pair"><label for="iTitle">שם (לא חובה)</label><input id="iTitle" autocomplete="off"></div>
+      </div>
+      <div class="field full"><label for="iCompany">חברה</label><input id="iCompany" autocomplete="off" placeholder="שם חברת הביטוח"></div>
+      <div class="pair-row full">
+        <div class="field pair"><label for="iStart">מתחיל</label><input id="iStart" type="date" required></div>
+        <div class="field pair"><label for="iEnd">מסתיים</label><input id="iEnd" type="date"></div>
+      </div>
+      <div class="field full"><label for="iCost">מחיר לשנה (₪)</label><input id="iCost" inputmode="decimal" autocomplete="off"></div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="btnInsSave">שמור</button>
+        <button type="button" class="btn ghost" data-close>ביטול</button>
+      </div>
+      <div class="med-remove"><button type="button" class="btn small ghost" id="btnInsDelete" hidden>מחיקת התקופה</button></div>
     </form>
   </dialog>
 

@@ -200,6 +200,9 @@
     savePetVisit: function (visit) { return call('pet.visit.save', visit); },
     deletePetVisit: function (id) { return call('pet.visit.delete', { id: id }); },
 
+    saveInsurance: function (period) { return call('insurance.save', period); },
+    deleteInsurance: function (id) { return call('insurance.delete', { id: id }); },
+
     saveMedications: function (items, notes) {
       return call('medications.save', { items: items, notes: notes });
     },

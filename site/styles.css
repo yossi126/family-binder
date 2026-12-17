@@ -842,6 +842,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .more-icon{width:36px;height:36px;border-radius:var(--r-xs);display:grid;place-items:center;color:var(--on-accent)}
 .more-icon.folder{background:var(--accent)}
 .more-icon.paw{background:hsl(28 80% 46%)}
+.more-icon.shield{background:hsl(160 60% 34%)}
 .more-icon svg{width:20px;height:20px}
 .more-text{min-width:0;display:flex;flex-direction:column}
 .more-text b{font-weight:600}
@@ -852,7 +853,39 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* the "more" tab replaces the documents tab only when there is a page behind it */
 .app:not([data-pet="on"]) .nav-more,.app[data-pet="on"] .nav-docs-direct{display:none}
 .app:not([data-pet="on"]) [data-nav="pet"]{display:none}
+.app:not([data-ins="on"]) [data-nav="insurance"]{display:none}
+.app[data-view="insurance"] .btn-new{display:none}
 .app[data-view="pet"] .btn-new,.app[data-view="more"] .btn-new{display:none}
+
+/* ---------- insurance ---------- */
+.ins-card{grid-template-columns:44px minmax(0,1fr) auto}
+.ins-icon{width:44px;height:44px;border-radius:var(--r-sm);display:grid;place-items:center;
+  background:hsl(var(--ins-h,210) 70% 94%);color:hsl(var(--ins-h,210) 60% 32%)}
+.ins-icon svg{width:22px;height:22px}
+.ins-icon.big{width:52px;height:52px;border-radius:var(--r)}
+.ins-icon.big svg{width:26px;height:26px}
+.ins-icon.car{--ins-h:210}.ins-icon.home{--ins-h:28}.ins-icon.pet{--ins-h:35}
+.ins-icon.care{--ins-h:340}.ins-icon.license{--ins-h:265}.ins-icon.other{--ins-h:160}
+.ins-pill{display:inline-flex;align-self:flex-start;margin-top:6px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;
+  background:var(--paper-2);color:var(--ink)}
+.ins-pill.soon{background:var(--warn-soft);color:var(--warn)}
+.ins-pill.late{background:var(--danger-soft);color:var(--danger)}
+.ins-card .card-body{display:flex;flex-direction:column}
+.ins-back{margin:-6px 0 4px;padding-inline:4px 12px;color:var(--accent-ink)}
+.ins-current{padding:14px 16px 16px}
+.ins-kv{padding:0 0 12px}
+.ins-status{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+.ins-status .ins-pill{margin-top:0}
+.ins-history > li + li{border-top:1px solid var(--rule)}
+.ins-hist-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border:0;background:none;text-align:start;
+  -webkit-tap-highlight-color:transparent}
+.ins-hist-row:active{background:var(--pressed)}
+.ins-hist-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.ins-hist-main b{font-weight:600}
+.ins-hist-main span{font-size:14px;color:var(--ink-2)}
+.ins-hist-cost{font-weight:600;white-space:nowrap}
+.ins-hist-docs{padding:0 0 6px}
+.pet-wrap > .panel + .panel,.pet-wrap #insDetail > .panel{margin-bottom:14px}
 
 /* ---------- pet: treatment log ---------- */
 .pet-wrap > .panel{margin-bottom:14px}

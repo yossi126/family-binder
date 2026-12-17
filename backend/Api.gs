@@ -74,6 +74,8 @@ var ACTIONS = {
   'pet.profile.save':    actPetProfileSave_,
   'pet.visit.save':      actPetVisitSave_,
   'pet.visit.delete':    actPetVisitDelete_,
+  'insurance.save':      actInsSave_,
+  'insurance.delete':    actInsDelete_,
   'medications.photo.upload': actMedPhotoUpload_,
   'medications.photo.delete': actMedPhotoDelete_,
   'medications.photo.fetch':  actMedPhotoFetch_,
@@ -121,7 +123,8 @@ function actBootstrap_() {
       timeline_periods: metaJson_('timeline_periods')
     },
     // Present only from this version on: the client shows the pet page when it is.
-    pet: petForClient_()
+    pet: petForClient_(),
+    insurance: insForClient_()
   };
 }
 
@@ -422,6 +425,10 @@ function actDocUpload_(req) {
   var topic = str_(req.topic);
   if (topic && DOC_TOPICS.indexOf(topic) < 0) throw new Error('bad_request');
   if (topic && apptId) throw new Error('bad_request');
+  // an insurance document belongs to one period of one insurance
+  var refId = str_(req.refId);
+  if (topic === 'insurance' && (!refId || !getRow_(TAB_INS, refId))) throw new Error('תקופת הביטוח לא נמצאה');
+  if (topic !== 'insurance') refId = '';
 
   var folder, appt = null;
   if (topic) {
@@ -456,7 +463,7 @@ function actDocUpload_(req) {
     id: uuid_(), appointment_id: apptId, file_id: saved.file_id,
     file_name: saved.file_name, mime: saved.mime, size: saved.size,
     description: str_(req.description), web_view_link: saved.web_view_link,
-    status: 'ok', uploaded_at: nowIso_(), topic: topic
+    status: 'ok', uploaded_at: nowIso_(), topic: topic, ref_id: refId
   };
   if (topic) ensureDocsHeader_();
   insertRow_(TAB_DOCS, row);
