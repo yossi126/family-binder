@@ -144,6 +144,8 @@
     open: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
     share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
     upload: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
+    folder: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    nav: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-8-8 18-2-8z"/></svg>',
     person: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
   };
 
@@ -295,6 +297,7 @@
     renderMonthNav();
     var list = filtered();
     var searching = !!state.q.trim();
+    renderNext(searching);
     // Outside a search the list is one month or one day, so a single heading
     // says which; a picked day also offers the way back to the whole month.
     var head = '';
@@ -359,6 +362,33 @@
     el.agenda.innerHTML = html;
   }
 
+  /**
+   * "What is next" is the question the home screen is opened with, so the
+   * nearest upcoming appointment leads, above the calendar, whatever month is
+   * on show. Hidden while searching and when nothing is booked ahead.
+   */
+  function renderNext(searching) {
+    var now = iso(today);
+    var next = searching ? null : state.appointments.filter(function (a) { return a.date >= now; })
+      .sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); })[0];
+    el.nextAppt.hidden = !next;
+    if (!next) { el.nextAppt.innerHTML = ''; return; }
+    var d = parseISO(next.date);
+    var n = dayDiff(next.date);
+    var rel = n === 0 ? 'היום' : n === 1 ? 'מחר' : 'בעוד ' + n + ' ימים';
+    var mapUrl = next.location
+      ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(next.location) : '';
+    el.nextAppt.innerHTML =
+      '<button type="button" class="next-main" data-id="' + esc(next.id) + '"' + specStyle(next.specialty) + '>' +
+        '<span class="next-kicker">התור הבא · <b>' + rel + '</b></span>' +
+        '<span class="next-title">' + esc(next.doctor) + (next.specialty ? ' · ' + esc(next.specialty) : '') + '</span>' +
+        '<span class="next-when">יום ' + DAYS[d.getDay()] + ', ' + d.getDate() + ' ב' + MONTHS[d.getMonth()] +
+          ' · ' + esc(next.time) + '</span>' +
+        (next.location ? '<span class="next-where">' + I.pin + '<span>' + esc(next.location) + '</span></span>' : '') +
+      '</button>' +
+      (mapUrl ? '<a class="btn small next-nav" href="' + mapUrl + '" target="_blank" rel="noopener">' + I.nav + ' ניווט</a>' : '');
+  }
+
   /** One document row. Handles stored, placeholder, in-flight and failed rows. */
   function docRow(d) {
     if (d.pending) {
@@ -385,7 +415,9 @@
         I.trashSmall + '</button></div></li>';
     }
 
-    var isPdf = String(d.mime).indexOf('pdf') >= 0;
+    // The mime can be missing on rows carried over from the bot; the file
+    // name's extension is the fallback, so a PDF never shows as an image.
+    var isPdf = String(d.mime || '').indexOf('pdf') >= 0 || /\.pdf$/i.test(String(d.file_name || ''));
     var kind = isPdf ? 'pdf' : 'img';
     var label = isPdf ? 'PDF' : 'IMG';
     var sub = [];
@@ -439,7 +471,7 @@
       '</div>' +
       '<div class="detail-body">' +
         '<section class="panel">' +
-          '<div class="hero"' + specStyle(a.specialty) + '>' +
+          '<div class="hero' + (n < 0 ? ' past' : '') + '"' + specStyle(a.specialty) + '>' +
             '<span class="date-block"><span class="day">' + d.getDate() +
             '</span><span class="mon">' + MONTHS[d.getMonth()] + '</span></span>' +
             '<div><h2>' + esc(a.doctor) + '</h2>' +
@@ -447,14 +479,17 @@
             '<div class="when">' + when + ' ' + relPill(a.date) +
             (n < 0 ? '<span class="pill soon">עבר</span>' : '') + '</div></div>' +
           '</div>' +
-          '<dl class="kv">' +
-            '<dt>מקום</dt><dd>' + esc(a.location || '—') + '</dd>' +
-            '<dt>מלווה</dt><dd>' + esc(a.companion || '—') + '</dd>' +
-            '<dt>מסמכים</dt><dd>' + (folderUrl
-              ? '<a href="' + folderUrl + '" target="_blank" rel="noopener">' + I.cal +
-                '<span style="vertical-align:middle;margin-inline-start:4px">פתח את התיקייה בדרייב</span></a>'
-              : '—') + '</dd>' +
-          '</dl>' +
+          // Only the facts that exist: an empty row of dashes reads as
+          // "nothing here", which for the folder contradicted the documents
+          // listed right below it.
+          (a.location || a.companion || folderUrl
+            ? '<dl class="kv">' +
+                (a.location ? '<dt>מקום</dt><dd>' + esc(a.location) + '</dd>' : '') +
+                (a.companion ? '<dt>מלווה</dt><dd>' + esc(a.companion) + '</dd>' : '') +
+                (folderUrl ? '<dt>תיקייה</dt><dd><a href="' + folderUrl + '" target="_blank" rel="noopener">' + I.folder +
+                  '<span>פתח בדרייב</span></a></dd>' : '') +
+              '</dl>'
+            : '') +
         '</section>' +
 
         '<section class="panel section">' +
@@ -480,12 +515,25 @@
             : '<div class="doc-sub">עוד אין הערות</div>') +
           '<form class="note-form" data-act="note-form">' +
             '<input id="noteInput" placeholder="הוסף הערה…" autocomplete="off" required>' +
-            '<button type="submit" class="btn">הוסף</button>' +
+            '<button type="submit" class="btn" disabled>הוסף</button>' +
           '</form>' +
         '</section>' +
       '</div>';
 
     el.detail.classList.add('open');
+    syncDetailTitle();
+  }
+
+  /**
+   * The doctor's name is the hero's heading; the bar repeats it only once the
+   * hero has scrolled out of view, as an iOS large title does.
+   */
+  function syncDetailTitle() {
+    var head = el.detailContent.querySelector('.detail-head');
+    var hero = el.detailContent.querySelector('.hero h2');
+    if (!head || !hero) return;
+    var barBottom = head.getBoundingClientRect().bottom;
+    head.classList.toggle('show-title', hero.getBoundingClientRect().bottom <= barBottom);
   }
 
   function renderGeneralDocs() {
@@ -499,12 +547,18 @@
       if (a.pending !== b.pending) return a.pending ? -1 : 1;
       return String(b.uploaded_at || '').localeCompare(String(a.uploaded_at || ''));
     });
+    var none = !generalDocs().length;
     el.generalDocs.innerHTML = list.length
       ? list.map(docRow).join('')
-      : '<li class="empty"><strong>לא נמצאו מסמכים</strong></li>';
+      : none
+        ? '<li class="empty"><strong>עוד אין מסמכים כלליים</strong>' +
+          '<p>כאן שומרים מה שלא שייך לתור אחד: תעודות, סיכומי אשפוז, רשימות</p>' +
+          '<button type="button" class="btn primary" data-act="upload-general">' + I.upload + ' העלאת מסמך</button></li>'
+        : '<li class="empty"><strong>לא נמצאו מסמכים</strong>נסה מילה אחרת</li>';
 
-    // Same rule as the per-appointment section: filled only on an empty page.
-    $('#btnUploadGeneral').classList.toggle('primary', !generalDocs().length);
+    // On an empty page the card carries the one filled action; the header's
+    // copy steps back so the two do not compete.
+    $('#btnUploadGeneral').classList.toggle('primary', !none);
   }
 
   /**
@@ -723,10 +777,17 @@
     var updated = state.meds.updated_at ? ' · עודכן לאחרונה ' + fmtDate(state.meds.updated_at.slice(0, 10)) : '';
     el.medsCount.textContent = (n === 0 ? 'אין תרופות ברשימה' : n === 1 ? 'תרופה אחת' : n + ' תרופות') + updated;
 
+    // The daily hour that comes up next (wrapping to the first one after the
+    // last dose of the day) is tinted, so "what do I take now" is found at a glance.
+    var nowT = String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
+    var hours = daily.map(function (r) { return r.time; }).filter(Boolean);
+    var nextHour = hours.filter(function (t) { return t >= nowT; })[0] || hours[0] || '';
+
     var row = function (r, i, arr) {
       var m = r.med;
       var newGroup = i > 0 && arr[i - 1].time !== r.time;
-      return '<div class="meds-row' + (newGroup ? ' new-group' : '') + '">' +
+      var isNext = !m.weekly && nextHour && r.time === nextHour;
+      return '<div class="meds-row' + (newGroup ? ' new-group' : '') + (isNext ? ' is-next' : '') + '">' +
         '<span class="meds-when">' + esc(r.time || '—') + '</span>' +
         '<span class="meds-name"><span class="meds-name-line">' +
         (m.photos.length ? '<button type="button" class="meds-cam" data-med-photos="' + esc(m.id) + '" aria-label="תמונות של ' + esc(m.name) + '" title="תמונות האריזה">' + CAMERA + '</button>' : '') +
@@ -1761,6 +1822,11 @@
     el.qDocs.addEventListener('input', renderGeneralDocs);
 
     // --- agenda
+    el.nextAppt.addEventListener('click', function (e) {
+      if (e.target.closest('a')) return;
+      var open = e.target.closest('[data-id]');
+      if (open) goto('#/appt/' + encodeURIComponent(open.dataset.id));
+    });
     el.agenda.addEventListener('click', function (e) {
       var card = e.target.closest('.card');
       if (card) goto('#/appt/' + encodeURIComponent(card.dataset.id));
@@ -1834,6 +1900,17 @@
       }
     });
 
+    el.detail.addEventListener('input', function (e) {
+      if (e.target.id !== 'noteInput') return;
+      var b = e.target.form.querySelector('button[type="submit"]');
+      var has = !!e.target.value.trim();
+      b.disabled = !has;
+      b.classList.toggle('primary', has);
+    });
+    // scroll does not bubble, so listen in the capture phase: the phone scrolls
+    // the panel, the desktop scrolls the content column inside it
+    el.detail.addEventListener('scroll', syncDetailTitle, true);
+
     el.detail.addEventListener('submit', function (e) {
       if (!e.target.matches('[data-act="note-form"]')) return;
       e.preventDefault();
@@ -1858,6 +1935,7 @@
 
     // --- general documents page
     el.generalDocs.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="upload-general"]')) { $('#btnUploadGeneral').click(); return; }
       var btn = e.target.closest('[data-act]');
       if (!btn) return;
       var docId = btn.closest('.doc, li').dataset.doc;
@@ -2203,7 +2281,7 @@
   function init() {
     el = {
       gate: $('#gate'), gateForm: $('#gateForm'), gatePin: $('#gatePin'), gateErr: $('#gateErr'),
-      app: $('#app'), agenda: $('#agenda'), detail: $('#detail'), detailContent: $('#detailContent'),
+      app: $('#app'), agenda: $('#agenda'), nextAppt: $('#nextAppt'), detail: $('#detail'), detailContent: $('#detailContent'),
       detailEmpty: $('#detailEmpty'),
       viewAppts: $('#view-appts'), viewDocs: $('#view-docs'), viewTimeline: $('#view-timeline'),
       viewMeds: $('#view-meds'), meds: $('#meds'), medsCount: $('#medsCount'), medsNotes: $('#medsNotes'),
