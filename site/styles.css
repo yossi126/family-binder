@@ -358,15 +358,46 @@ input,textarea{caret-color:var(--accent)}
 
 /* ---------- tab bar (mobile) ----------
    iOS 26: the tab bar floats as a glass capsule above the content instead of a
-   full-width strip, and the selected tab sits on a soft pill of its own. */
+   full-width strip.
+   Liquid Glass, as far as Safari allows (it cannot refract what is behind an
+   element, so there is no lensing at the edges):
+   - depth: a heavier blur with a lift in saturation and brightness, so the
+     colored cards behind read as soft color, not as smeared text;
+   - rim: a 1px light edge, bright on top and fading down, like light caught
+     in the glass's lip (a masked gradient, so it follows the capsule's curve);
+   - lens: one selection pill that slides to the tapped tab, stretching a
+     little in flight and settling into place. JS sets --tab-i / --tab-n. */
 .bottomnav{position:fixed;inset-inline:12px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:25;
-  background:var(--glass-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
-  border:.5px solid var(--glass-border);border-radius:999px;box-shadow:inset 0 1px 0 var(--glass-highlight),var(--glass-shadow);
+  --tab-i:0;--tab-n:4;
+  background:rgba(255,255,255,.58);
+  -webkit-backdrop-filter:blur(24px) saturate(200%) brightness(1.06);backdrop-filter:blur(24px) saturate(200%) brightness(1.06);
+  border:0;border-radius:999px;box-shadow:var(--glass-shadow),0 0 0 .5px rgba(0,0,0,.06);
   display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:4px}
-.bottomnav button{border:0;background:none;border-radius:999px;padding:7px 0 6px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:11px;font-weight:500;color:var(--ink);transition:background .25s var(--ease-out),color .2s}
-.bottomnav button[aria-current="page"]{background:var(--tab-selected);color:var(--accent-ink);font-weight:600}
+.bottomnav::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.95),rgba(255,255,255,.2) 45%,rgba(255,255,255,.55));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* the lens: one tab wide, moved by whole tabs; negative because RTL runs left */
+.bottomnav::before{content:"";position:absolute;top:4px;bottom:4px;inset-inline-start:4px;border-radius:999px;pointer-events:none;
+  width:calc((100% - 8px - (var(--tab-n) - 1) * 2px) / var(--tab-n));
+  background:var(--tab-selected);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+  transform:translateX(calc(var(--tab-i) * (100% + 2px) * -1));
+  transition:transform .5s var(--ease-out),scale .25s var(--ease-out)}
+.bottomnav.lens-moving::before{scale:1.12 .94}
+.bottomnav button{position:relative;z-index:1;border:0;background:none;border-radius:999px;padding:7px 0 6px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:11px;font-weight:500;color:var(--ink);transition:color .2s}
+.bottomnav button[aria-current="page"]{color:var(--accent-ink);font-weight:600}
 .bottomnav button:active{transform:scale(.96);transition-duration:.08s}
+.app.nav-min .bottomnav::before{opacity:0;transition:none}
+/* Minimized on scroll down (iOS 26 tabBarMinimizeBehavior): the capsule
+   retracts toward its leading edge — the right, in Hebrew — into a circle that
+   holds only the current tab's icon. The far edge slides, the near one stays. */
+.bottomnav{transition:inset-inline-end .45s var(--ease-out)}
+.app.nav-min .bottomnav{inset-inline-end:calc(100% - 12px - 62px);grid-template-columns:1fr}
+.app.nav-min .bottomnav button:not([aria-current="page"]){display:none}
+.app.nav-min .bottomnav button[aria-current="page"]{background:transparent;font-size:0;gap:0;min-height:53px;animation:nav-icon-in .3s var(--ease-out)}
+.app.nav-min .bottomnav button[aria-current="page"] svg{width:24px;height:24px}
+@keyframes nav-icon-in{from{opacity:0;transform:scale(.8)}}
 
 /* ---------- timeline view ---------- */
 .tl-wrap{max-width:900px;width:100%;margin-inline:auto}
@@ -490,6 +521,9 @@ input,textarea{caret-color:var(--accent)}
 .med-time{display:flex;align-items:center;background:var(--paper-2);border-radius:var(--r-sm);padding-inline-end:2px}
 .med-time:focus-within{box-shadow:0 0 0 2px var(--accent)}
 .field .med-time input{background:none;width:92px;padding-inline:10px 0;box-shadow:none}
+/* the chip draws the one focus ring; the generic `.field input:focus` ring
+   further down would otherwise add a second one around the input alone */
+.field .med-time input:focus{box-shadow:none}
 .med-time .iconbtn{min-width:40px;min-height:40px;padding:10px;color:var(--ink-2)}
 /* the last remaining hour cannot be removed, so its button is not offered */
 .med-time:only-child .iconbtn{display:none}
@@ -703,14 +737,17 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 }
 @media (prefers-reduced-transparency:reduce){
   .topbar,.bottomnav,.detail-head,.toast span{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper)}
-  .bottomnav{background:var(--sheet);border-color:var(--rule-strong)}
+  .bottomnav{background:var(--sheet);box-shadow:var(--glass-shadow),0 0 0 1px var(--rule-strong)}
+  .bottomnav::after{display:none}
   .toast span{background:var(--ink)}
 }
 @media (prefers-contrast:more){
   .card,.panel,.summary-cal{box-shadow:inset 0 0 0 1px var(--rule-strong)}
 }
 @media (prefers-reduced-motion:reduce){
-  .detail-panel,.toast span,.progress i,.btn,.card,.cal-day,.bottomnav button{transition:none}
+  .detail-panel,.toast span,.progress i,.btn,.card,.cal-day,.bottomnav,.bottomnav button,.bottomnav::before{transition:none}
+  .bottomnav.lens-moving::before{scale:none}
+  .app.nav-min .bottomnav button[aria-current="page"]{animation:none}
   .skeleton i,.btn[aria-busy="true"]::after,.iconbtn[aria-busy="true"]::after{animation:none}
 }
 

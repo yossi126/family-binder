@@ -728,9 +728,9 @@
       var newGroup = i > 0 && arr[i - 1].time !== r.time;
       return '<div class="meds-row' + (newGroup ? ' new-group' : '') + '">' +
         '<span class="meds-when">' + esc(r.time || '—') + '</span>' +
-        '<span class="meds-name"><span class="meds-name-line"><b>' + esc(m.name) + '</b>' +
+        '<span class="meds-name"><span class="meds-name-line">' +
         (m.photos.length ? '<button type="button" class="meds-cam" data-med-photos="' + esc(m.id) + '" aria-label="תמונות של ' + esc(m.name) + '" title="תמונות האריזה">' + CAMERA + '</button>' : '') +
-        '</span>' + (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') + '</span>' +
+        '<b>' + esc(m.name) + '</b></span>' + (m.generic ? '<small dir="ltr">' + esc(m.generic) + '</small>' : '') + '</span>' +
         '<span class="meds-amount">' + esc(m.amount) + '</span>' +
         '<span class="meds-purpose">' + esc(m.purpose) + '</span>' +
         '<span class="meds-actions">' +
@@ -1344,6 +1344,72 @@
     else location.hash = hash;
   }
 
+  // iOS 26 tab bar: scrolling down shrinks it to the current tab's icon,
+  // scrolling up (or reaching the top, or tapping it) brings it back whole.
+  // Only the phone has the bar; on desktop it is hidden and this is inert.
+  function setNavMinimized(on) {
+    el.app.classList.toggle('nav-min', on);
+  }
+
+  // The tab bar's selection lens: CSS draws it one tab wide and moves it by
+  // --tab-i whole tabs. The medications tab may be hidden, so the index counts
+  // only the tabs that are shown.
+  var lensTimer = 0;
+  function syncTabLens() {
+    var nav = document.querySelector('.bottomnav');
+    if (!nav) return;
+    var medsOn = el.app.dataset.meds === 'on';
+    var tabs = [].filter.call(nav.querySelectorAll('[data-nav]'), function (b) {
+      return medsOn || b.dataset.nav !== 'meds';
+    });
+    var i = tabs.findIndex(function (b) { return b.getAttribute('aria-current') === 'page'; });
+    if (i < 0) i = 0;
+    var prev = nav.style.getPropertyValue('--tab-i');
+    nav.style.setProperty('--tab-n', tabs.length);
+    nav.style.setProperty('--tab-i', i);
+    // a real move gets the in-flight stretch; the first placement does not
+    if (prev !== '' && Number(prev) !== i) {
+      nav.classList.add('lens-moving');
+      clearTimeout(lensTimer);
+      lensTimer = setTimeout(function () { nav.classList.remove('lens-moving'); }, 220);
+    }
+  }
+
+  function initNavMinimize() {
+    var nav = document.querySelector('.bottomnav');
+    var lastY = window.scrollY;
+    var travel = 0;          // distance moved in the current direction
+    var ticking = false;
+    var THRESHOLD = 24;      // ignore small jitters and momentum wobble
+    var TOP_ZONE = 64;       // near the top the bar is always full
+
+    function update() {
+      ticking = false;
+      var y = Math.max(0, window.scrollY);
+      var dy = y - lastY;
+      lastY = y;
+      if (y < TOP_ZONE) { travel = 0; setNavMinimized(false); return; }
+      if (!dy) return;
+      // restart the count whenever the direction flips
+      travel = (travel > 0) === (dy > 0) ? travel + dy : dy;
+      if (travel > THRESHOLD) setNavMinimized(true);
+      else if (travel < -THRESHOLD) setNavMinimized(false);
+    }
+
+    window.addEventListener('scroll', function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+
+    // A tap on the minimized bar expands it rather than navigating.
+    nav.addEventListener('click', function (e) {
+      if (!el.app.classList.contains('nav-min')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      travel = 0;
+      setNavMinimized(false);
+    }, true);
+  }
+
   function showView(v, skipRender) {
     state.view = v;
     el.viewAppts.hidden = v !== 'appts';
@@ -1352,11 +1418,13 @@
     el.viewMeds.hidden = v !== 'meds';
     // lets the stylesheet drop controls that do not belong to a screen
     el.app.dataset.view = v;
+    setNavMinimized(false);
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       // an appointment opened from the timeline still belongs to that tab
       var cur = (v === 'appts' && state.backTo === 'timeline') ? 'timeline' : v;
       b.setAttribute('aria-current', b.dataset.nav === cur ? 'page' : 'false');
     });
+    syncTabLens();
     if (!skipRender) renderAll();
     else if (v === 'docs') renderGeneralDocs();
   }
@@ -1376,7 +1444,7 @@
     state.meds = readMeds(data.meta && data.meta.medications);
     // A backend that predates the medication schedule does not send the key at
     // all; the tab stays hidden until it does, so the two can deploy in any order.
-    if (el.app) el.app.dataset.meds = (data.meta && 'medications' in data.meta) ? 'on' : 'off';
+    if (el.app) { el.app.dataset.meds = (data.meta && 'medications' in data.meta) ? 'on' : 'off'; syncTabLens(); }
   }
 
   function refresh(showBanner) {
@@ -1838,6 +1906,7 @@
     });
 
     $('#btnNew').addEventListener('click', function () { openForm(null); });
+    initNavMinimize();
 
     el.form.addEventListener('submit', function (e) {
       e.preventDefault();
