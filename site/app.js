@@ -1388,18 +1388,11 @@
     return iso(d);
   }
 
-  /** A stable hue per catalog entry, so a treatment keeps its colour everywhere. */
-  var PET_HUES = [145, 28, 210, 280, 340, 190, 48, 0];
-  function petHue(id) {
-    var cat = state.pet ? state.pet.profile.catalog : [];
-    for (var i = 0; i < cat.length; i++) if (cat[i].id === id) return PET_HUES[i % PET_HUES.length];
-    return null;
-  }
+  /** A treatment in a visit row: the name, and its detail in quieter ink. Plain
+   *  text, not a coloured pill: a row of five tints read as noise, not as data. */
   function petChip(it) {
-    var h = petHue(it.id);
-    return '<span class="pet-chip' + (h === null ? ' plain' : '') + '"' +
-      (h === null ? '' : ' style="--spec-h:' + h + '"') + '>' + esc(it.name) +
-      (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</span>';
+    return '<span class="pet-item">' + esc(it.name) +
+      (it.note ? ' <small>(' + esc(it.note) + ')</small>' : '') + '</span>';
   }
 
   /** Does this visit item count as that catalog entry? By id, else by name. */
@@ -1464,9 +1457,7 @@
     var status = petStatus();
     el.petStatus.innerHTML = '<div class="section-head"><h3>מתי הטיפול הבא</h3></div>' + (status.length
       ? '<ul class="pet-due">' + status.map(function (s) {
-          var h = petHue(s.c.id);
-          return '<li class="' + petDueClass(s) + '" style="--spec-h:' + h + '">' +
-            '<i aria-hidden="true"></i>' +
+          return '<li class="' + petDueClass(s) + '">' +
             '<div class="pet-due-main"><b>' + esc(s.c.name) + '</b>' +
             '<span>' + (s.last ? 'אחרון ' + fmtShort(s.last) : 'עוד לא נרשם') +
             (s.c.months ? ' · כל ' + monthsText(s.c.months) : '') + '</span></div>' +
@@ -1510,7 +1501,7 @@
       var est = Number(v.cost) ? 0 : petEstimate(v.items);
       html += '<button type="button" class="card pet-visit" data-visit="' + esc(v.id) + '">' +
         '<span class="date-block"><span class="day">' + d.getDate() + '</span><span class="wd">' + MONTHS[d.getMonth()] + '</span></span>' +
-        '<span class="card-body"><span class="pet-chips">' + v.items.map(petChip).join('') + '</span>' +
+        '<span class="card-body"><span class="pet-items">' + v.items.map(petChip).join(', ') + '</span>' +
         (v.note ? '<span class="meta">' + esc(v.note) + '</span>' : '') + '</span>' +
         '<span class="pet-cost">' + (Number(v.cost) ? Number(v.cost).toLocaleString('he-IL') + ' ₪'
           : est ? '<small>כ-' + est.toLocaleString('he-IL') + ' ₪</small>' : '') + '</span>' +
@@ -1571,7 +1562,7 @@
     $('#pItems').innerHTML = cat.concat(extra).map(function (c, i) {
       var it = items.filter(function (x) { return petMatches(x, c); })[0];
       return '<div class="pet-opt' + (it ? ' on' : '') + '" data-id="' + esc(c.id || '') + '" data-name="' + esc(c.name) + '" data-price="' + (c.price || 0) + '">' +
-        '<label><input type="checkbox"' + (it ? ' checked' : '') + '><i style="--spec-h:' + (petHue(c.id) === null ? 0 : petHue(c.id)) + '"></i>' +
+        '<label><input type="checkbox"' + (it ? ' checked' : '') + '>' +
         '<span>' + esc(c.name) + '</span>' + (c.price ? '<small>' + c.price + ' ₪</small>' : '') + '</label>' +
         '<input type="text" class="pet-opt-note" placeholder="פירוט (זריקה, כדור…)" value="' + esc(it ? it.note : '') + '" aria-label="פירוט ' + esc(c.name) + '">' +
         '</div>';

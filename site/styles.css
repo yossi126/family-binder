@@ -890,9 +890,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* ---------- pet: treatment log ---------- */
 .pet-wrap > .panel,#petMain > .panel{margin-bottom:14px}
 .pet-status{padding:14px 16px 6px}
-.pet-due li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+.pet-due li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
 .pet-due li:first-child{border-top:0}
-.pet-due i{width:10px;height:10px;border-radius:50%;background:var(--spec-line)}
 .pet-due-main{min-width:0;display:flex;flex-direction:column}
 .pet-due-main b{font-weight:600}
 .pet-due-main span{font-size:14px;color:var(--ink-2)}
@@ -909,11 +908,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .pet-year span{font-size:13px;color:var(--ink-2)}
 .pet-visit{grid-template-columns:60px minmax(0,1fr) auto}
 .pet-visit .date-block{background:var(--paper-2);color:var(--ink)}
-.pet-chips{display:flex;flex-wrap:wrap;gap:6px}
-.pet-chip{display:inline-flex;align-items:baseline;gap:5px;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:600;
-  background:var(--spec-tint);color:var(--spec-ink)}
-.pet-chip.plain{background:var(--paper-2);color:var(--ink)}
-.pet-chip small{font-size:12px;font-weight:500;opacity:.85}
+.pet-items{display:block;font-size:16px;font-weight:600;line-height:1.45;text-wrap:pretty}
+.pet-item small{font-size:15px;font-weight:400;color:var(--ink-2)}
 .pet-visit .meta{white-space:normal;margin-top:6px}
 .pet-cost{font-weight:700;white-space:nowrap}
 .pet-cost small{font-size:13px;font-weight:500;color:var(--ink-2)}
@@ -922,7 +918,6 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .pet-opt{border-radius:var(--r-sm);background:var(--paper-2);margin-bottom:6px;padding:0 12px}
 .pet-opt label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
 .pet-opt label input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex:none}
-.pet-opt label i{width:10px;height:10px;border-radius:50%;background:var(--spec-line);flex:none}
 .pet-opt label span{flex:1;font-weight:500}
 .pet-opt label small{font-size:14px;color:var(--ink-2)}
 .pet-opt .pet-opt-note{display:none;width:100%;border:0;border-radius:var(--r-xs);background:var(--sheet);min-height:40px;padding:8px 10px;margin-bottom:10px}
