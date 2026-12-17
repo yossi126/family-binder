@@ -129,6 +129,7 @@
     uploadTopic: null,  // 'pet' while the file picker was opened from a topic page
     pet: null,          // {profile, visits}; null while the backend has no pet page
     petEditing: null,
+    petDocs: false,     // the pet's documents page is open
     insurance: null,    // period rows; null while the backend has no insurance page
     insItem: null,      // the insurance open in its own screen
     insEditing: null,
@@ -446,7 +447,9 @@
 
     return '<li class="doc" data-doc="' + esc(d.id) + '">' +
       '<span class="doc-icon ' + kind + '">' + label + '</span>' +
-      '<div class="doc-main"><div class="doc-name">' + esc(d.file_name) + '</div>' +
+      // the tile already says PDF or IMG; the extension only reversed itself
+      // around the Hebrew name ("pdf.2023")
+      '<div class="doc-main"><div class="doc-name">' + esc(String(d.file_name || '').replace(/\s*\.(pdf|jpe?g|png|heic|webp)$/i, '')) + '</div>' +
       '<div class="doc-sub">' + sub.join(' · ') + '</div></div>' +
       '<div class="doc-actions">' +
       '<button type="button" class="iconbtn" data-act="open" title="פתח את המסמך" aria-label="פתח את המסמך">' + I.open + '</button>' +
@@ -1473,11 +1476,16 @@
       : '<div class="empty" style="padding:16px"><strong>אין עדיין טיפולים במחירון</strong>' +
         'הוסף אותם ב"מחירון וטיפולים", עם כל כמה חודשים הם חוזרים</div>');
 
-    // --- documents
+    // --- documents: a row here, the list on its own page
     var docs = topicDocs('pet');
-    el.petDocsCount.textContent = docs.length;
+    el.petMain.hidden = !!state.petDocs;
+    el.petDocsPage.hidden = !state.petDocs;
+    var docsText = docs.length ? (docs.length === 1 ? 'מסמך אחד' : docs.length + ' מסמכים') : 'עוד אין מסמכים';
+    $('#petDocsSub').textContent = docsText;
+    el.petDocsCount.textContent = docsText;
     el.petDocs.innerHTML = docs.length ? docs.map(docRow).join('')
-      : '<li class="doc-sub pet-docs-empty">פנקס חיסונים, קבלות, סיכומי ביקור</li>';
+      : '<li class="empty"><strong>עוד אין מסמכים</strong>פנקס חיסונים, רישיונות, קבלות, סיכומי ביקור</li>';
+    if (state.petDocs) return;
 
     // --- history, by year
     if (!visits.length) {
@@ -1616,6 +1624,8 @@
     el.viewPet.addEventListener('click', function (e) {
       if (e.target.closest('#petAdd')) { openPetForm(null); return; }
       if (e.target.closest('#petCatalog')) { openPetProfile(); return; }
+      if (e.target.closest('[data-pet-docs]')) { goto('#/pet/docs'); return; }
+      if (e.target.closest('[data-pet-back]')) { goto('#/pet'); return; }
       if (e.target.closest('#petUpload')) {
         state.uploadTarget = null;
         state.uploadTopic = null;
@@ -1959,11 +1969,13 @@
       state.insItem = im ? decodeURIComponent(im[1]) : null;
       showView('insurance', true);
       window.scrollTo(0, 0);
-    } else if ((h === '#/pet' && state.pet) || h === '#/more') {
+    } else if ((/^#\/pet(\/docs)?$/.test(h) && state.pet) || h === '#/more') {
       state.selected = null;
       state.backTo = null;
       state.tlScroll = null;
-      showView(h.slice(2), true);
+      state.petDocs = h === '#/pet/docs';
+      showView(h === '#/more' ? 'more' : 'pet', true);
+      window.scrollTo(0, 0);
     } else if (h === '#/meds') {
       state.selected = null;
       state.backTo = null;
@@ -2923,6 +2935,7 @@
       viewInsurance: $('#view-insurance'), insList: $('#insList'), insDetail: $('#insDetail'),
       insCount: $('#insCount'), insCards: $('#insCards'), dlgIns: $('#dlgIns'),
       viewPet: $('#view-pet'), viewMore: $('#view-more'), moreList: $('#moreList'),
+      petMain: $('#petMain'), petDocsPage: $('#petDocsPage'),
       petCount: $('#petCount'), petStatus: $('#petStatus'), petDocs: $('#petDocs'), petDocsCount: $('#petDocsCount'),
       petHistory: $('#petHistory'), dlgPet: $('#dlgPet'), dlgPetProfile: $('#dlgPetProfile'),
       dlgMed: $('#dlgMed'), dlgMedNotes: $('#dlgMedNotes'), dlgMedPhotos: $('#dlgMedPhotos'),
