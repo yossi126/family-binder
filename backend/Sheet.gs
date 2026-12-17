@@ -9,7 +9,10 @@ function ss_() {
 }
 
 function tab_(name) {
-  var sh = ss_().getSheetByName(name);
+  var ss = ss_();
+  var sh = ss.getSheetByName(name);
+  // Tabs added after the first setup() are created the first time they are used.
+  if (!sh && name === TAB_PET) sh = ensureTab_(ss, name, null);
   if (!sh) throw new Error('חסר טאב בגיליון: ' + name);
   return sh;
 }

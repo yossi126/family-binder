@@ -71,6 +71,9 @@ var ACTIONS = {
   'documents.delete':    actDocDelete_,
   'documents.fetch':     actDocFetch_,
   'medications.save':    actMedsSave_,
+  'pet.profile.save':    actPetProfileSave_,
+  'pet.visit.save':      actPetVisitSave_,
+  'pet.visit.delete':    actPetVisitDelete_,
   'medications.photo.upload': actMedPhotoUpload_,
   'medications.photo.delete': actMedPhotoDelete_,
   'medications.photo.fetch':  actMedPhotoFetch_,
@@ -116,7 +119,9 @@ function actBootstrap_() {
       // the PIN with everything else and never live in the public site code.
       medications: medsForClient_(),
       timeline_periods: metaJson_('timeline_periods')
-    }
+    },
+    // Present only from this version on: the client shows the pet page when it is.
+    pet: petForClient_()
   };
 }
 
@@ -414,9 +419,14 @@ function actDocUpload_(req) {
   var apptId = str_(req.appointmentId);
   var base64 = str_(req.base64);
   if (!base64) throw new Error('לא התקבל קובץ');
+  var topic = str_(req.topic);
+  if (topic && DOC_TOPICS.indexOf(topic) < 0) throw new Error('bad_request');
+  if (topic && apptId) throw new Error('bad_request');
 
   var folder, appt = null;
-  if (apptId) {
+  if (topic) {
+    folder = topicFolder_(topic);
+  } else if (apptId) {
     appt = getRow_(TAB_APPTS, apptId);
     if (!appt) throw new Error('התור לא נמצא');
     folder = str_(appt.folder_id) ? folderById_(appt.folder_id) : createApptFolder_(appt);
@@ -446,8 +456,9 @@ function actDocUpload_(req) {
     id: uuid_(), appointment_id: apptId, file_id: saved.file_id,
     file_name: saved.file_name, mime: saved.mime, size: saved.size,
     description: str_(req.description), web_view_link: saved.web_view_link,
-    status: 'ok', uploaded_at: nowIso_()
+    status: 'ok', uploaded_at: nowIso_(), topic: topic
   };
+  if (topic) ensureDocsHeader_();
   insertRow_(TAB_DOCS, row);
   return { document: row };
 }

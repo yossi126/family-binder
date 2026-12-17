@@ -194,6 +194,12 @@
     deleteDocument: function (id) { return call('documents.delete', { id: id }); },
 
     /** The medication schedule is saved whole: the list and its notes. */
+    savePetProfile: function (name, catalog) {
+      return call('pet.profile.save', { name: name, catalog: catalog });
+    },
+    savePetVisit: function (visit) { return call('pet.visit.save', visit); },
+    deletePetVisit: function (id) { return call('pet.visit.delete', { id: id }); },
+
     saveMedications: function (items, notes) {
       return call('medications.save', { items: items, notes: notes });
     },

@@ -672,7 +672,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   /* Only the appointment form becomes a screen. A confirmation is a short
      question and stays a sheet at the bottom; stretching it to the full height
      left a large empty area under two buttons. */
-  #dlgForm[open],#dlgMed[open]{max-height:none;height:100dvh;border-radius:0;margin:0}
+  #dlgForm[open],#dlgMed[open],#dlgPet[open],#dlgPetProfile[open]{max-height:none;height:100dvh;border-radius:0;margin:0}
 
   .dlg-head{padding:0 8px;min-height:52px;gap:8px;
     padding-top:env(safe-area-inset-top,0px);
@@ -693,7 +693,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
      duplicate of the same two actions. Scoped to #form — the confirm dialog
      reuses .form-actions and has no header to fall back on, so hiding those
      left it with no way to confirm or cancel. */
-  #form .form-actions,#medForm .form-actions{display:none}
+  #form .form-actions,#medForm .form-actions,#petForm .form-actions,#petProfileForm .form-actions{display:none}
   .med-remove{grid-column:1;justify-self:center}
   /* A confirmation is a choice, so its two buttons share the width evenly. */
   .confirm .form-actions .btn{flex:1;min-height:46px}
@@ -770,6 +770,90 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .bottomnav.lens-moving::before{scale:none}
   .app.nav-min .bottomnav button[aria-current="page"]{animation:none}
   .skeleton i,.btn[aria-busy="true"]::after,.iconbtn[aria-busy="true"]::after{animation:none}
+}
+
+/* ---------- more: the pages behind the tab bar's last tab ---------- */
+.more-wrap,.pet-wrap{max-width:900px;width:100%;margin-inline:auto}
+.more-list{padding:4px 0;overflow:hidden}
+.more-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:60px;
+  padding:8px 16px;border:0;background:none;text-align:start;transition:background .2s}
+.more-row + .more-row{border-top:1px solid var(--rule)}
+.more-row:active{background:var(--pressed)}
+.more-icon{width:36px;height:36px;border-radius:var(--r-xs);display:grid;place-items:center;color:var(--on-accent)}
+.more-icon.folder{background:var(--accent)}
+.more-icon.paw{background:hsl(28 80% 46%)}
+.more-icon svg{width:20px;height:20px}
+.more-text{min-width:0;display:flex;flex-direction:column}
+.more-text b{font-weight:600}
+.more-text span{font-size:14px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more-text span.soon{color:var(--warn)}
+.more-text span.late{color:var(--danger)}
+.more-row .chev{color:var(--ink-3)}
+/* the "more" tab replaces the documents tab only when there is a page behind it */
+.app:not([data-pet="on"]) .nav-more,.app[data-pet="on"] .nav-docs-direct{display:none}
+.app:not([data-pet="on"]) [data-nav="pet"]{display:none}
+.app[data-view="pet"] .btn-new,.app[data-view="more"] .btn-new{display:none}
+
+/* ---------- pet: treatment log ---------- */
+.pet-tools{display:flex;gap:8px;flex-wrap:wrap}
+.pet-wrap > .panel{margin-bottom:14px}
+.pet-status{padding:14px 16px 6px}
+.pet-due li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+.pet-due li:first-child{border-top:0}
+.pet-due i{width:10px;height:10px;border-radius:50%;background:var(--spec-line)}
+.pet-due-main{min-width:0;display:flex;flex-direction:column}
+.pet-due-main b{font-weight:600}
+.pet-due-main span{font-size:14px;color:var(--ink-2)}
+.pet-due-when{text-align:end;display:flex;flex-direction:column;align-items:flex-end}
+.pet-due-when b{font-size:15px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--paper-2);white-space:nowrap}
+.pet-due-when span{font-size:13px;color:var(--ink-2);margin-top:2px}
+.pet-due li.soon .pet-due-when b{background:var(--warn-soft);color:var(--warn)}
+.pet-due li.late .pet-due-when b{background:var(--danger-soft);color:var(--danger)}
+.pet-docs-empty{padding:4px 0 8px}
+.pet-year{display:flex;align-items:baseline;gap:10px;padding:18px 2px 8px}
+.pet-year h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.pet-year span{font-size:13px;color:var(--ink-2)}
+.pet-visit{grid-template-columns:60px minmax(0,1fr) auto}
+.pet-visit .date-block{background:var(--paper-2);color:var(--ink)}
+.pet-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pet-chip{display:inline-flex;align-items:baseline;gap:5px;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:600;
+  background:var(--spec-tint);color:var(--spec-ink)}
+.pet-chip.plain{background:var(--paper-2);color:var(--ink)}
+.pet-chip small{font-size:12px;font-weight:500;opacity:.85}
+.pet-visit .meta{white-space:normal;margin-top:6px}
+.pet-cost{font-weight:700;white-space:nowrap}
+.pet-cost small{font-size:13px;font-weight:500;color:var(--ink-2)}
+/* visit form: one row per treatment; its detail field opens when ticked */
+.pet-pick{border:0;margin:0;padding:0}
+.pet-opt{border-radius:var(--r-sm);background:var(--paper-2);margin-bottom:6px;padding:0 12px}
+.pet-opt label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
+.pet-opt label input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex:none}
+.pet-opt label i{width:10px;height:10px;border-radius:50%;background:var(--spec-line);flex:none}
+.pet-opt label span{flex:1;font-weight:500}
+.pet-opt label small{font-size:14px;color:var(--ink-2)}
+.pet-opt .pet-opt-note{display:none;width:100%;border:0;border-radius:var(--r-xs);background:var(--sheet);min-height:40px;padding:8px 10px;margin-bottom:10px}
+.pet-opt.on .pet-opt-note{display:block}
+.pet-opt .pet-opt-note:focus{box-shadow:0 0 0 2px var(--accent);outline:none}
+.pet-cost-hint span:last-child{min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ink-2)}
+.pp-rows{display:flex;flex-direction:column;gap:8px}
+.pp-row{display:grid;grid-template-columns:minmax(0,1fr) 72px 84px 44px;gap:6px;align-items:center}
+.pp-row input{border:0;border-radius:var(--r-sm);padding:10px;background:var(--paper-2);min-height:44px;min-width:0;width:100%}
+.pp-row input:focus{box-shadow:0 0 0 2px var(--accent);outline:none}
+.pp-head{font-size:12px;color:var(--ink-2);min-height:0}
+.pp-add{align-self:flex-start;margin-top:4px}
+
+/* ---------- phone: no top bar ----------
+   The brand only took a row; each screen now opens on its own content.
+   Appointments start with search and "new" side by side, the other pages
+   with their large title and their own primary action. */
+.search-row{display:flex;align-items:center;gap:8px}
+.search-row .search{flex:1;min-width:0}
+.btn-new-inline{display:none}
+@media (max-width:899px){
+  .topbar{display:none}
+  .main{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+  .btn-new-inline{display:inline-flex;flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
+  .agenda .month{top:env(safe-area-inset-top,0px)}
 }
 
 /* ---------- print: the timeline or the medication schedule as a clean page ---------- */

@@ -25,15 +25,20 @@ var TAB_APPTS = 'appointments';
 var TAB_DOCS  = 'documents';
 var TAB_NOTES = 'notes';
 var TAB_META  = 'meta';
+var TAB_PET   = 'pet_visits';   // created on first use, not by setup()
+
+/** Documents that belong to a topic page rather than to an appointment. */
+var DOC_TOPICS = ['pet', 'insurance'];
 
 /** Column order per tab — the single source of truth for read and write. */
 var COLS = {
   appointments: ['id', 'doctor', 'specialty', 'date', 'time', 'location', 'companion',
                  'event_id', 'folder_id', 'created_at', 'updated_at'],
   documents:    ['id', 'appointment_id', 'file_id', 'file_name', 'mime', 'size',
-                 'description', 'web_view_link', 'status', 'uploaded_at'],
+                 'description', 'web_view_link', 'status', 'uploaded_at', 'topic'],
   notes:        ['id', 'appointment_id', 'text', 'created_at'],
-  meta:         ['key', 'value']
+  meta:         ['key', 'value'],
+  pet_visits:   ['id', 'date', 'items', 'cost', 'note', 'created_at', 'updated_at']
 };
 
 /** Max upload size accepted from the client, in bytes (decoded). */

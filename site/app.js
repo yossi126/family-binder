@@ -33,6 +33,11 @@
     var d = parseISO(s);
     return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
   }
+  /** 16/12/26: for tight rows where the century is obvious. */
+  function fmtShort(s) {
+    var d = parseISO(s);
+    return d.getDate() + '/' + (d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2);
+  }
   function dayDiff(s) { return Math.round((parseISO(s) - today) / 86400000); }
 
   /** Server timestamps are 'YYYY-MM-DDTHH:MM:SS' or 'YYYY-MM-DD HH:MM:SS'. */
@@ -121,6 +126,9 @@
     view: 'appts',
     editing: null,
     uploadTarget: null,
+    uploadTopic: null,  // 'pet' while the file picker was opened from a topic page
+    pet: null,          // {profile, visits}; null while the backend has no pet page
+    petEditing: null,
     replaceDoc: null,
     pendingUploads: [],   // rows rendered while a file is in flight
     loading: false
@@ -146,6 +154,7 @@
     upload: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
     folder: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
     nav: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-8-8 18-2-8z"/></svg>',
+    paw: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="7" cy="9" rx="1.9" ry="2.4"/><ellipse cx="11" cy="6.2" rx="1.9" ry="2.4"/><ellipse cx="15.5" cy="6.6" rx="1.9" ry="2.4"/><ellipse cx="18.6" cy="10.4" rx="1.8" ry="2.2"/><path d="M12.4 11.2c2.6 0 5.6 3.7 5.6 6.2 0 1.8-1.4 2.6-3 2.6-1.1 0-1.7-.5-2.6-.5s-1.6.5-2.8.5c-1.6 0-2.9-.9-2.9-2.6 0-2.6 3.1-6.2 5.7-6.2z"/></svg>',
     person: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
   };
 
@@ -192,8 +201,8 @@
     return state.pendingUploads.filter(function (p) { return p.appointment_id === apptId; }).concat(out);
   }
   function generalDocs() {
-    var out = state.documents.filter(function (d) { return !d.appointment_id; });
-    return state.pendingUploads.filter(function (p) { return !p.appointment_id; }).concat(out);
+    var out = state.documents.filter(function (d) { return !d.appointment_id && !d.topic; });
+    return state.pendingUploads.filter(function (p) { return !p.appointment_id && !p.topic; }).concat(out);
   }
   function notesFor(apptId) {
     return state.notes.filter(function (n) { return n.appointment_id === apptId; });
@@ -1351,6 +1360,332 @@
     }, handleErr));
   }
 
+  // ---------------------------------------------------------------- pet
+
+  /** The page title: the name from the profile, or a neutral word. */
+  function petName() { return (state.pet && state.pet.profile.name) || 'חיית מחמד'; }
+
+  function addMonths(dateStr, n) {
+    var d = parseISO(dateStr);
+    var day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + n);
+    // 31 August + 6 months is the last day of February, not 3 March
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return iso(d);
+  }
+
+  /** A stable hue per catalog entry, so a treatment keeps its colour everywhere. */
+  var PET_HUES = [145, 28, 210, 280, 340, 190, 48, 0];
+  function petHue(id) {
+    var cat = state.pet ? state.pet.profile.catalog : [];
+    for (var i = 0; i < cat.length; i++) if (cat[i].id === id) return PET_HUES[i % PET_HUES.length];
+    return null;
+  }
+  function petChip(it) {
+    var h = petHue(it.id);
+    return '<span class="pet-chip' + (h === null ? ' plain' : '') + '"' +
+      (h === null ? '' : ' style="--spec-h:' + h + '"') + '>' + esc(it.name) +
+      (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</span>';
+  }
+
+  /** Does this visit item count as that catalog entry? By id, else by name. */
+  function petMatches(it, c) { return it.id ? it.id === c.id : it.name === c.name; }
+
+  /**
+   * For every catalog entry: when it was last done and, when it repeats, when
+   * it is due again. Sorted by what needs attention first.
+   */
+  function petStatus() {
+    if (!state.pet) return [];
+    var visits = state.pet.visits;
+    return state.pet.profile.catalog.map(function (c) {
+      var last = '';
+      visits.forEach(function (v) {
+        if (v.date > last && v.items.some(function (it) { return petMatches(it, c); })) last = v.date;
+      });
+      var next = last && c.months ? addMonths(last, c.months) : '';
+      return { c: c, last: last, next: next, days: next ? dayDiff(next) : null };
+    }).sort(function (a, b) {
+      if ((a.days === null) !== (b.days === null)) return a.days === null ? 1 : -1;
+      return (a.days || 0) - (b.days || 0);
+    });
+  }
+
+  function petDueText(s) {
+    if (s.days === null) return '';
+    if (s.days < 0) return 'עבר לפני ' + (-s.days === 1 ? 'יום' : -s.days + ' ימים');
+    if (s.days === 0) return 'היום';
+    if (s.days === 1) return 'מחר';
+    return 'בעוד ' + s.days + ' ימים';
+  }
+  function petDueClass(s) {
+    return s.days === null ? '' : s.days < 0 ? 'late' : s.days <= 14 ? 'soon' : 'ok';
+  }
+
+  /** What the catalog says the treatments of a visit cost. */
+  function petEstimate(items) {
+    var cat = state.pet ? state.pet.profile.catalog : [];
+    return items.reduce(function (sum, it) {
+      var c = cat.filter(function (x) { return petMatches(it, x); })[0];
+      return sum + (c ? c.price : 0);
+    }, 0);
+  }
+
+  function topicDocs(topic) {
+    var out = state.documents.filter(function (d) { return d.topic === topic; });
+    return state.pendingUploads.filter(function (p) { return p.topic === topic; }).concat(out);
+  }
+
+  function renderPet() {
+    if (!el.viewPet || !state.pet) return;
+    var visits = state.pet.visits;
+    var cat = state.pet.profile.catalog;
+    document.querySelectorAll('.pet-name-label').forEach(function (n) { n.textContent = petName(); });
+    var first = visits.length ? visits[visits.length - 1].date.slice(0, 4) : '';
+    el.petCount.textContent = visits.length
+      ? (visits.length === 1 ? 'ביקור אחד' : visits.length + ' ביקורים') + (first ? ' · מאז ' + first : '')
+      : 'עוד אין ביקורים';
+
+    // --- when each treatment is due: the page's focal point
+    var status = petStatus();
+    el.petStatus.innerHTML = '<div class="section-head"><h3>מתי הטיפול הבא</h3></div>' + (status.length
+      ? '<ul class="pet-due">' + status.map(function (s) {
+          var h = petHue(s.c.id);
+          return '<li class="' + petDueClass(s) + '" style="--spec-h:' + h + '">' +
+            '<i aria-hidden="true"></i>' +
+            '<div class="pet-due-main"><b>' + esc(s.c.name) + '</b>' +
+            '<span>' + (s.last ? 'אחרון ' + fmtShort(s.last) : 'עוד לא נרשם') +
+            (s.c.months ? ' · כל ' + monthsText(s.c.months) : '') + '</span></div>' +
+            (s.next ? '<div class="pet-due-when"><b>' + petDueText(s) + '</b><span>' + fmtShort(s.next) + '</span></div>' : '') +
+            '</li>';
+        }).join('') + '</ul>'
+      : '<div class="empty" style="padding:16px"><strong>אין עדיין טיפולים במחירון</strong>' +
+        'הוסף אותם ב"מחירון וטיפולים", עם כל כמה חודשים הם חוזרים</div>');
+
+    // --- documents
+    var docs = topicDocs('pet');
+    el.petDocsCount.textContent = docs.length;
+    el.petDocs.innerHTML = docs.length ? docs.map(docRow).join('')
+      : '<li class="doc-sub pet-docs-empty">פנקס חיסונים, קבלות, סיכומי ביקור</li>';
+
+    // --- history, by year
+    if (!visits.length) {
+      el.petHistory.innerHTML = cat.length
+        ? '<div class="empty"><strong>עוד אין ביקורים</strong>לחץ על "ביקור חדש" אחרי הטיפול הבא</div>' : '';
+      return;
+    }
+    var html = '';
+    var year = '';
+    visits.forEach(function (v) {
+      var y = v.date.slice(0, 4);
+      if (y !== year) {
+        if (year) html += '</div>';
+        year = y;
+        var inYear = visits.filter(function (x) { return x.date.slice(0, 4) === y; });
+        var paid = inYear.reduce(function (s, x) { return s + (Number(x.cost) || 0); }, 0);
+        html += '<div class="pet-year"><h3>' + y + '</h3><span>' +
+          (inYear.length === 1 ? 'ביקור אחד' : inYear.length + ' ביקורים') +
+          (paid ? ' · שולם ' + paid.toLocaleString('he-IL') + ' ₪' : '') + '</span></div><div class="cards">';
+      }
+      var d = parseISO(v.date);
+      var est = Number(v.cost) ? 0 : petEstimate(v.items);
+      html += '<button type="button" class="card pet-visit" data-visit="' + esc(v.id) + '">' +
+        '<span class="date-block"><span class="day">' + d.getDate() + '</span><span class="wd">' + MONTHS[d.getMonth()] + '</span></span>' +
+        '<span class="card-body"><span class="pet-chips">' + v.items.map(petChip).join('') + '</span>' +
+        (v.note ? '<span class="meta">' + esc(v.note) + '</span>' : '') + '</span>' +
+        '<span class="pet-cost">' + (Number(v.cost) ? Number(v.cost).toLocaleString('he-IL') + ' ₪'
+          : est ? '<small>כ-' + est.toLocaleString('he-IL') + ' ₪</small>' : '') + '</span>' +
+        '</button>';
+    });
+    el.petHistory.innerHTML = html + '</div>';
+  }
+
+  function monthsText(n) {
+    if (n === 1) return 'חודש';
+    if (n === 2) return 'חודשיים';
+    if (n === 12) return 'שנה';
+    if (n === 24) return 'שנתיים';
+    if (n % 12 === 0) return n / 12 + ' שנים';
+    return n + ' חודשים';
+  }
+
+  /** The "more" page: documents and the topic pages, each with a one-line status. */
+  function renderMore() {
+    if (!el.moreList) return;
+    var nDocs = generalDocs().length;
+    var rows = [{ nav: 'docs', icon: 'folder', title: 'מסמכים כלליים',
+                  sub: nDocs ? (nDocs === 1 ? 'מסמך אחד' : nDocs + ' מסמכים') : 'אין מסמכים' }];
+    if (state.pet) {
+      var top = petStatus().filter(function (s) { return s.next; })[0];
+      rows.push({ nav: 'pet', icon: 'paw', title: petName(),
+                  sub: top ? top.c.name + ' ' + petDueText(top) : 'יומן טיפולים',
+                  cls: top ? petDueClass(top) : '' });
+    }
+    el.moreList.innerHTML = rows.map(function (r) {
+      return '<button type="button" class="more-row" data-nav-to="' + r.nav + '">' +
+        '<span class="more-icon ' + r.icon + '" aria-hidden="true">' + I[r.icon] + '</span>' +
+        '<span class="more-text"><b>' + esc(r.title) + '</b><span class="' + (r.cls || '') + '">' + esc(r.sub) + '</span></span>' +
+        '<span class="chev" aria-hidden="true">' + I.chev + '</span></button>';
+    }).join('');
+  }
+
+  // --- the visit form
+
+  function openPetForm(v) {
+    state.petEditing = v ? v.id : null;
+    $('#dlgPetTitle').textContent = v ? 'עריכת ביקור' : 'ביקור חדש';
+    $('#pDate').value = v ? v.date : iso(today);
+    $('#pCost').value = v && v.cost ? v.cost : '';
+    $('#pNote').value = v ? v.note : '';
+    $('#btnPetDelete').hidden = !v;
+    var items = v ? v.items : [];
+    var cat = state.pet.profile.catalog;
+    // entries no longer in the catalog still show, so editing never drops them
+    var extra = items.filter(function (it) { return !cat.some(function (c) { return petMatches(it, c); }); })
+      .map(function (it) { return { id: it.id, name: it.name, price: 0 }; });
+    $('#pItems').innerHTML = cat.concat(extra).map(function (c, i) {
+      var it = items.filter(function (x) { return petMatches(x, c); })[0];
+      return '<div class="pet-opt' + (it ? ' on' : '') + '" data-id="' + esc(c.id || '') + '" data-name="' + esc(c.name) + '" data-price="' + (c.price || 0) + '">' +
+        '<label><input type="checkbox"' + (it ? ' checked' : '') + '><i style="--spec-h:' + (petHue(c.id) === null ? 0 : petHue(c.id)) + '"></i>' +
+        '<span>' + esc(c.name) + '</span>' + (c.price ? '<small>' + c.price + ' ₪</small>' : '') + '</label>' +
+        '<input type="text" class="pet-opt-note" placeholder="פירוט (זריקה, כדור…)" value="' + esc(it ? it.note : '') + '" aria-label="פירוט ' + esc(c.name) + '">' +
+        '</div>';
+    }).join('') || '<p class="doc-sub">אין טיפולים במחירון. אפשר לכתוב בהערה, או להוסיף אותם ב"מחירון וטיפולים".</p>';
+    syncPetCost();
+    el.dlgPet.showModal();
+    el.dlgPet.focus();
+  }
+
+  function petFormItems() {
+    return [].slice.call(document.querySelectorAll('#pItems .pet-opt')).filter(function (o) {
+      return o.querySelector('input[type="checkbox"]').checked;
+    }).map(function (o) {
+      return { id: o.dataset.id, name: o.dataset.name, note: o.querySelector('.pet-opt-note').value.trim() };
+    });
+  }
+
+  function syncPetCost() {
+    var est = petEstimate(petFormItems());
+    $('#pCostHint').textContent = est ? est.toLocaleString('he-IL') + ' ₪' : '—';
+    $('#pCost').placeholder = est ? String(est) : '';
+  }
+
+  // --- the catalog form
+
+  function ppRow(c) {
+    c = c || { id: '', name: '', price: '', months: '' };
+    return '<div class="pp-row" data-id="' + esc(c.id) + '">' +
+      '<input class="pp-name" placeholder="שם הטיפול" aria-label="שם הטיפול" value="' + esc(c.name) + '">' +
+      '<input class="pp-price" inputmode="decimal" placeholder="₪" aria-label="מחיר" value="' + esc(c.price || '') + '">' +
+      '<input class="pp-months" inputmode="numeric" placeholder="חודשים" aria-label="כל כמה חודשים" value="' + esc(c.months || '') + '">' +
+      '<button type="button" class="iconbtn danger pp-del" aria-label="הסרת הטיפול">' + I.trashSmall + '</button></div>';
+  }
+  function openPetProfile() {
+    $('#ppName').value = state.pet.profile.name;
+    $('#ppRows').innerHTML = '<div class="pp-row pp-head" aria-hidden="true"><span>טיפול</span><span>מחיר ₪</span><span>כל כמה חודשים</span><span></span></div>' +
+      (state.pet.profile.catalog.length ? state.pet.profile.catalog : [null]).map(ppRow).join('');
+    el.dlgPetProfile.showModal();
+    el.dlgPetProfile.focus();
+  }
+
+  function wirePet() {
+    // wire() runs again after a re-login; these listeners are added once
+    if (!el.viewPet || wirePet.done) return;
+    wirePet.done = true;
+    el.viewMore.addEventListener('click', function (e) {
+      var row = e.target.closest('[data-nav-to]');
+      if (row) goto('#/' + row.dataset.navTo);
+    });
+    el.viewPet.addEventListener('click', function (e) {
+      if (e.target.closest('#petAdd')) { openPetForm(null); return; }
+      if (e.target.closest('#petCatalog')) { openPetProfile(); return; }
+      if (e.target.closest('#petUpload')) {
+        state.uploadTarget = null;
+        state.uploadTopic = null;
+        state.replaceDoc = null;
+        state.uploadTopic = 'pet';
+        el.fileInput.click();
+        return;
+      }
+      var card = e.target.closest('[data-visit]');
+      if (card) {
+        var v = state.pet.visits.filter(function (x) { return x.id === card.dataset.visit; })[0];
+        if (v) openPetForm(v);
+        return;
+      }
+      docListClick(e);
+    });
+
+    $('#pItems').addEventListener('change', function (e) {
+      var opt = e.target.closest('.pet-opt');
+      if (opt && e.target.type === 'checkbox') {
+        opt.classList.toggle('on', e.target.checked);
+        if (e.target.checked) opt.querySelector('.pet-opt-note').focus();
+      }
+      syncPetCost();
+    });
+    $('#petForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var payload = {
+        id: state.petEditing || '',
+        date: $('#pDate').value,
+        items: petFormItems(),
+        cost: $('#pCost').value.trim(),
+        note: $('#pNote').value.trim()
+      };
+      if (!payload.items.length && !payload.note) { toast('סמן לפחות טיפול אחד או כתוב הערה'); return; }
+      busy(e.submitter || $('#btnPetSave'), api.savePetVisit(payload).then(function (res) {
+        var list = state.pet.visits.filter(function (x) { return x.id !== res.visit.id; });
+        list.push(res.visit);
+        list.sort(function (a, b) { return b.date.localeCompare(a.date); });
+        state.pet.visits = list;
+        el.dlgPet.close();
+        toast(payload.id ? 'הביקור עודכן' : 'הביקור נשמר');
+        renderAll();
+      }, handleErr));
+    });
+    $('#btnPetDelete').addEventListener('click', function () {
+      var id = state.petEditing;
+      var v = state.pet.visits.filter(function (x) { return x.id === id; })[0];
+      if (!v) return;
+      el.dlgPet.close();
+      askConfirm('למחוק את הביקור?', 'הביקור מ-' + fmtDate(v.date) + ' יימחק מהיומן. מסמכים שהועלו לא נמחקים.', function () {
+        return api.deletePetVisit(id).then(function () {
+          state.pet.visits = state.pet.visits.filter(function (x) { return x.id !== id; });
+          toast('הביקור נמחק');
+          renderAll();
+        });
+      });
+    });
+
+    $('#ppAdd').addEventListener('click', function () {
+      $('#ppRows').insertAdjacentHTML('beforeend', ppRow(null));
+      $('#ppRows .pp-row:last-child .pp-name').focus();
+    });
+    $('#ppRows').addEventListener('click', function (e) {
+      var del = e.target.closest('.pp-del');
+      if (del) del.closest('.pp-row').remove();
+    });
+    $('#petProfileForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var catalog = [].slice.call(document.querySelectorAll('#ppRows .pp-row:not(.pp-head)')).map(function (r) {
+        return {
+          id: r.dataset.id,
+          name: r.querySelector('.pp-name').value.trim(),
+          price: Number(r.querySelector('.pp-price').value.replace(/[^\d.]/g, '')) || 0,
+          months: Math.round(Number(r.querySelector('.pp-months').value) || 0)
+        };
+      }).filter(function (c) { return c.name; });
+      busy(e.submitter || $('#btnPetProfileSave'), api.savePetProfile($('#ppName').value.trim(), catalog).then(function (res) {
+        state.pet.profile = res.profile;
+        el.dlgPetProfile.close();
+        toast('המחירון נשמר');
+        renderAll();
+      }, handleErr));
+    });
+  }
+
   function renderAll() {
     renderAgenda();
     renderDetail();
@@ -1358,6 +1693,8 @@
     if (state.view === 'docs') renderGeneralDocs();
     if (state.view === 'timeline') renderTimeline();
     if (state.view === 'meds') renderMeds();
+    if (state.view === 'pet') renderPet();
+    if (state.view === 'more') renderMore();
   }
 
   // ---------------------------------------------------------------- routing
@@ -1377,6 +1714,11 @@
       state.backTo = null;
       state.tlScroll = null;
       showView('docs', true);
+    } else if ((h === '#/pet' && state.pet) || h === '#/more') {
+      state.selected = null;
+      state.backTo = null;
+      state.tlScroll = null;
+      showView(h.slice(2), true);
     } else if (h === '#/meds') {
       state.selected = null;
       state.backTo = null;
@@ -1419,9 +1761,8 @@
   function syncTabLens() {
     var nav = document.querySelector('.bottomnav');
     if (!nav) return;
-    var medsOn = el.app.dataset.meds === 'on';
     var tabs = [].filter.call(nav.querySelectorAll('[data-nav]'), function (b) {
-      return medsOn || b.dataset.nav !== 'meds';
+      return getComputedStyle(b).display !== 'none';
     });
     var i = tabs.findIndex(function (b) { return b.getAttribute('aria-current') === 'page'; });
     if (i < 0) i = 0;
@@ -1477,13 +1818,17 @@
     el.viewDocs.hidden = v !== 'docs';
     el.viewTimeline.hidden = v !== 'timeline';
     el.viewMeds.hidden = v !== 'meds';
+    el.viewPet.hidden = v !== 'pet';
+    el.viewMore.hidden = v !== 'more';
     // lets the stylesheet drop controls that do not belong to a screen
     el.app.dataset.view = v;
     setNavMinimized(false);
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       // an appointment opened from the timeline still belongs to that tab
       var cur = (v === 'appts' && state.backTo === 'timeline') ? 'timeline' : v;
-      b.setAttribute('aria-current', b.dataset.nav === cur ? 'page' : 'false');
+      // the tab bar's "more" stands for every page it leads to
+      var on = b.dataset.nav === cur || (b.dataset.nav === 'more' && (cur === 'docs' || cur === 'pet'));
+      b.setAttribute('aria-current', on ? 'page' : 'false');
     });
     syncTabLens();
     if (!skipRender) renderAll();
@@ -1505,7 +1850,17 @@
     state.meds = readMeds(data.meta && data.meta.medications);
     // A backend that predates the medication schedule does not send the key at
     // all; the tab stays hidden until it does, so the two can deploy in any order.
-    if (el.app) { el.app.dataset.meds = (data.meta && 'medications' in data.meta) ? 'on' : 'off'; syncTabLens(); }
+    state.pet = data.pet ? {
+      profile: { name: String(data.pet.profile && data.pet.profile.name || ''),
+                 catalog: (data.pet.profile && data.pet.profile.catalog) || [] },
+      visits: data.pet.visits || []
+    } : null;
+    if (el.app) {
+      el.app.dataset.meds = (data.meta && 'medications' in data.meta) ? 'on' : 'off';
+      el.app.dataset.pet = state.pet ? 'on' : 'off';
+      document.querySelectorAll('.pet-name-label').forEach(function (n) { n.textContent = petName(); });
+      syncTabLens();
+    }
   }
 
   function refresh(showBanner) {
@@ -1539,13 +1894,14 @@
 
   // ---------------------------------------------------------------- uploads
 
-  function startUpload(files, appointmentId, replaceId) {
+  function startUpload(files, appointmentId, replaceId, topic) {
     if (!files.length) return;
 
     var jobs = files.map(function (file) {
       var pending = {
         id: 'pending-' + Math.random().toString(36).slice(2),
         appointment_id: appointmentId || '',
+        topic: topic || '',
         file_name: file.name,
         pending: true,
         progress: 15
@@ -1570,7 +1926,8 @@
             fileName: payload.fileName,
             mimeType: payload.mimeType,
             base64: payload.base64,
-            replaceId: replaceId || ''
+            replaceId: replaceId || '',
+            topic: topic || ''
           });
         }).then(function (res) {
           // the server returned the stored row: drop the placeholder and use it
@@ -1641,7 +1998,7 @@
     // --- navigation
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       b.addEventListener('click', function () {
-        goto({ docs: '#/docs', timeline: '#/timeline', meds: '#/meds' }[b.dataset.nav] || '#/');
+        goto({ docs: '#/docs', timeline: '#/timeline', meds: '#/meds', pet: '#/pet', more: '#/more' }[b.dataset.nav] || '#/');
       });
     });
     window.addEventListener('hashchange', applyHash);
@@ -1861,12 +2218,14 @@
 
         case 'upload':
           state.uploadTarget = a.id;
+          state.uploadTopic = null;
           state.replaceDoc = null;
           el.fileInput.click();
           break;
 
         case 'upload-missing':
           state.uploadTarget = a.id;
+          state.uploadTopic = null;
           state.replaceDoc = btn.closest('.doc').dataset.doc;
           el.fileInput.click();
           break;
@@ -1936,28 +2295,16 @@
     // --- general documents page
     el.generalDocs.addEventListener('click', function (e) {
       if (e.target.closest('[data-act="upload-general"]')) { $('#btnUploadGeneral').click(); return; }
-      var btn = e.target.closest('[data-act]');
-      if (!btn) return;
-      var docId = btn.closest('.doc, li').dataset.doc;
-      if (btn.dataset.act === 'open') openDoc(docId);
-      if (btn.dataset.act === 'share') shareDoc(docId);
-      if (btn.dataset.act === 'delete-doc') confirmDeleteDoc(docId);
-      if (btn.dataset.act === 'upload-missing') {
-        state.uploadTarget = null;
-        state.replaceDoc = docId;
-        el.fileInput.click();
-      }
-      if (btn.dataset.act === 'dismiss-failed') {
-        state.pendingUploads = state.pendingUploads.filter(function (p) { return p.id !== docId; });
-        renderAll();
-      }
+      docListClick(e);
     });
+    wirePet();
     $('#brandHome').addEventListener('click', function () {
       goto('#/');
     });
 
     $('#btnUploadGeneral').addEventListener('click', function () {
       state.uploadTarget = null;
+      state.uploadTopic = null;
       state.replaceDoc = null;
       el.fileInput.click();
     });
@@ -1966,8 +2313,9 @@
     el.fileInput.addEventListener('change', function () {
       var files = Array.prototype.slice.call(el.fileInput.files);
       el.fileInput.value = '';
-      startUpload(files, state.uploadTarget, state.replaceDoc);
+      startUpload(files, state.uploadTarget, state.replaceDoc, state.uploadTopic);
       state.replaceDoc = null;
+      state.uploadTopic = null;
     });
 
     // --- appointment form
@@ -1984,6 +2332,7 @@
     });
 
     $('#btnNew').addEventListener('click', function () { openForm(null); });
+    $('#btnNewInline').addEventListener('click', function () { openForm(null); });
     initNavMinimize();
 
     el.form.addEventListener('submit', function (e) {
@@ -2035,7 +2384,7 @@
     document.querySelectorAll('[data-close]').forEach(function (b) {
       b.addEventListener('click', function () { b.closest('dialog').close(); });
     });
-    [el.dlgForm, el.dlgConfirm, el.dlgMed, el.dlgMedNotes, el.dlgMedPhotos].forEach(function (d) {
+    [el.dlgForm, el.dlgConfirm, el.dlgMed, el.dlgMedNotes, el.dlgMedPhotos, el.dlgPet, el.dlgPetProfile].forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     });
 
@@ -2044,6 +2393,26 @@
     matchMedia('(min-width:900px)').addEventListener('change', renderAll);
   }
 
+
+  /** The row actions of a document list outside an appointment. */
+  function docListClick(e) {
+    var btn = e.target.closest('.doc [data-act]');
+    if (!btn) return;
+    var docId = btn.closest('.doc').dataset.doc;
+    if (btn.dataset.act === 'open') openDoc(docId);
+    if (btn.dataset.act === 'share') shareDoc(docId);
+    if (btn.dataset.act === 'delete-doc') confirmDeleteDoc(docId);
+    if (btn.dataset.act === 'upload-missing') {
+      state.uploadTarget = null;
+      state.uploadTopic = null;
+      state.replaceDoc = docId;
+      el.fileInput.click();
+    }
+    if (btn.dataset.act === 'dismiss-failed') {
+      state.pendingUploads = state.pendingUploads.filter(function (p) { return p.id !== docId; });
+      renderAll();
+    }
+  }
 
   function handleErr(err) {
     if (err && err.code === 'unauthorized') { lock(); return; }
@@ -2286,6 +2655,9 @@
       viewAppts: $('#view-appts'), viewDocs: $('#view-docs'), viewTimeline: $('#view-timeline'),
       viewMeds: $('#view-meds'), meds: $('#meds'), medsCount: $('#medsCount'), medsNotes: $('#medsNotes'),
       medsSheet: $('#medsSheet'),
+      viewPet: $('#view-pet'), viewMore: $('#view-more'), moreList: $('#moreList'),
+      petCount: $('#petCount'), petStatus: $('#petStatus'), petDocs: $('#petDocs'), petDocsCount: $('#petDocsCount'),
+      petHistory: $('#petHistory'), dlgPet: $('#dlgPet'), dlgPetProfile: $('#dlgPetProfile'),
       dlgMed: $('#dlgMed'), dlgMedNotes: $('#dlgMedNotes'), dlgMedPhotos: $('#dlgMedPhotos'),
       tl: $('#tl'), tlCount: $('#tlCount'), tlPrintNote: $('#tlPrintNote'),
       tlFilter: $('#tlFilter'), tlMenu: $('#tlMenu'), tlSide: $('#tlSide'), tlFilterLabel: $('#tlFilterLabel'),

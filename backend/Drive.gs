@@ -40,6 +40,23 @@ function medsFolder_() {
   return folder;
 }
 
+/**
+ * One folder per topic page (the pet, insurance), under the root, created the
+ * first time a document is stored there. The pet's folder takes its name from
+ * the profile, so no name lives in the code.
+ */
+function topicFolder_(topic) {
+  var key = 'topic_folder_' + topic;
+  var id = str_(metaGet_(key));
+  if (id) {
+    try { return folderById_(id); } catch (e) { /* removed by hand: recreate */ }
+  }
+  var name = topic === 'pet' ? (safeName_(petProfile_().name) || 'חיית מחמד') : 'ביטוחים';
+  var folder = ensureChildFolder_(rootFolder_(), name);
+  metaSet_(key, folder.getId());
+  return folder;
+}
+
 /** Folder name for an appointment: "2026-10-04 – doctor – specialty". */
 function apptFolderName_(appt) {
   var parts = [normDate_(appt.date), safeName_(appt.doctor)];
