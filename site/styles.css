@@ -1,9 +1,10 @@
 /* ==================================================================
-   הקלסר הרפואי — single light theme, iOS grammar.
-   System grouped background, white cells with no borders, one system-blue
-   tint for every action, secondary label gray for structure, and a pastel
-   system hue per specialty on the date tile so the list scans by kind.
-   Dark mode is intentionally absent: the use scene is a lit room.
+   הקלסר הרפואי — iOS 26 grammar, light only.
+   System grouped background, borderless cells, one system-blue tint for every
+   action, secondary label gray for structure, and a pastel system hue per
+   specialty on the date tile so the list scans by kind. Bars float as glass
+   over the content; the 17px body matches the iOS default text size. Colors
+   are tokens so a dark theme can be added later; for now the site is light only.
    ================================================================== */
 :root{
   color-scheme:light;
@@ -17,23 +18,46 @@
   --rule:rgba(60,60,67,.18);       /* separator */
   --rule-strong:rgba(60,60,67,.32);
 
-  --accent:#0071E3;                /* system blue, 4.6:1 with white text */
-  --accent-ink:#0058B0;
+  --accent:#0071E3;                /* fill: 4.6:1 with white text */
+  --accent-ink:#0058B0;            /* tint on grey surfaces */
+  --tint-text:#0071E3;             /* tint on white cells */
   --accent-soft:#E5F0FD;
+  --accent-hover:#D7E7FB;
   --on-accent:#FFFFFF;
 
   --warn:#B25000;  --warn-soft:#FFF1E5;     /* accessible orange */
   --danger:#D70015; --danger-soft:#FFE9EA;  /* accessible red */
 
+  /* surfaces that used to be literal values, so dark can swap them */
+  --bar-bg:rgba(242,242,247,.78);
+  --glass-bg:rgba(255,255,255,.72);
+  --glass-border:rgba(255,255,255,.7);
+  --glass-highlight:rgba(255,255,255,.8);
+  --glass-shadow:0 8px 28px -6px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.06);
+  --tab-selected:rgba(118,118,128,.14);
+  --seg-selected:#FFFFFF;
+  --pressed:#F7F7FA;
+  --hover-surface:#FAFAFC;
+  --ink-past:#6E6E73;
+  --ink-past-2:#48484A;
+  --table-head:#E8EEF4;
+  --period-band:hsl(28 92% 84%);
+  --period-bg:hsl(28 92% 90%);
+  --period-ink:hsl(28 80% 22%);
+  --toast-bg:rgba(28,28,30,.92);
+  --chip-on-photo:rgba(255,255,255,.92);
+
   /* specialty hues: pastel system colors; dark text on tint stays ≥4.5:1 */
   --spec-default-h:210;
+  --spec-tint-s:80%; --spec-tint-l:94%; --spec-ink-l:30%; --spec-line-l:55%;
 
   --shadow-1:0 1px 2px rgba(0,0,0,.04),0 6px 16px -8px rgba(0,0,0,.10);
   --shadow-2:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);
   --shadow-3:0 10px 30px -10px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.08);
 
-  --r:12px; --r-sm:10px; --r-xs:7px;
-  --font-ui:"Heebo",-apple-system,system-ui,"Segoe UI",Arial,sans-serif;
+  --r:14px; --r-sm:10px; --r-xs:7px;
+  /* SF (with SF Hebrew) on Apple devices; Heebo where there is no system SF */
+  --font-ui:-apple-system,BlinkMacSystemFont,"Heebo",system-ui,"Segoe UI",Arial,sans-serif;
   /* iOS sheet curve: fast start, long settle, no overshoot */
   --ease-out:cubic-bezier(.32,.72,0,1);
   --blur:blur(20px) saturate(180%);
@@ -42,15 +66,15 @@
    it is declared, so declaring these on :root alone froze every tile at the
    default hue. Any element that sets --spec-h recomputes them. */
 :root,[style*="--spec-h"]{
-  --spec-tint:hsl(var(--spec-h,var(--spec-default-h)) calc(80% * var(--spec-k,1)) 94%);
-  --spec-ink:hsl(var(--spec-h,var(--spec-default-h)) calc(65% * var(--spec-k,1)) 30%);
-  --spec-line:hsl(var(--spec-h,var(--spec-default-h)) calc(75% * var(--spec-k,1)) 55%);
+  --spec-tint:hsl(var(--spec-h,var(--spec-default-h)) calc(var(--spec-tint-s) * var(--spec-k,1)) var(--spec-tint-l));
+  --spec-ink:hsl(var(--spec-h,var(--spec-default-h)) calc(65% * var(--spec-k,1)) var(--spec-ink-l));
+  --spec-line:hsl(var(--spec-h,var(--spec-default-h)) calc(75% * var(--spec-k,1)) var(--spec-line-l));
 }
 
 *{box-sizing:border-box}
 html,body{height:100%}
 html{scrollbar-color:var(--rule-strong) transparent}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.45;direction:rtl;
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:17px;line-height:1.4;direction:rtl;
   -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -68,7 +92,7 @@ input,textarea{caret-color:var(--accent)}
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* ---------- top bar ---------- */
-.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(242,242,247,.78);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--rule);
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bar-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--rule);
   display:flex;align-items:center;gap:16px;padding:10px 16px;min-height:56px}
 /* The brand doubles as "home"; it is a real button so it is reachable by
    keyboard and announced as a control, but it keeps the bar's own styling. */
@@ -76,7 +100,7 @@ input,textarea{caret-color:var(--accent)}
   color:inherit;font:inherit;cursor:pointer;border-radius:var(--r-sm)}
 .brand:active{transform:scale(.97);transition:transform .08s}
 .brand-mark{width:26px;height:26px;flex:0 0 auto}
-.brand h1{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.brand h1{font-size:17px;font-weight:600;letter-spacing:-.01em}
 .nav-desktop{display:none;gap:2px;margin-inline-start:12px}
 .nav-desktop button{background:none;border:0;padding:8px 14px;border-radius:var(--r-sm);color:var(--ink-2);font-weight:500}
 .nav-desktop button:hover{background:var(--paper-2);color:var(--ink)}
@@ -86,9 +110,9 @@ input,textarea{caret-color:var(--accent)}
 /* Centred content: a button that is only as wide as its label looks the same
    either way, but any button stretched by its container — the gate's column,
    the confirm dialog's full-width pair — left its label hanging at the start. */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-sm);padding:9px 14px;font-weight:600;min-height:40px;
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;padding:9px 16px;font-weight:600;min-height:44px;
   transition:background .2s,color .2s,transform .35s var(--ease-out),opacity .2s}
-.btn:hover{background:#D7E7FB}
+.btn:hover{background:var(--accent-hover)}
 /* feedback lives on the press: fast in, slow settle */
 .btn:active{transform:scale(.97);transition-duration:.08s}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -97,20 +121,26 @@ input,textarea{caret-color:var(--accent)}
    for it and the button must read as the point of no return. */
 .btn.danger{background:var(--danger);color:#fff}
 .btn.danger:hover{background:var(--danger-soft);color:var(--danger)}
-.btn.ghost{background:transparent;color:var(--accent)}
+.btn.ghost{background:transparent;color:var(--tint-text)}
 .btn.ghost:hover{background:var(--accent-soft)}
-.btn.small{padding:6px 10px;font-size:13px}
+.btn.small{padding:6px 12px;font-size:15px;min-height:40px}
 /* A per-row action repeats down the list, so it carries no fill at all — it is
    an option on that row, not the screen's action. It gains its tint on contact. */
-.doc-actions .btn.small{background:transparent;color:var(--accent)}
+.doc-actions .btn.small{background:transparent;color:var(--tint-text)}
 /* A section header's action is secondary to the screen's own primary (the FAB
    sits a thumb away); it reads as a link with a target, not a filled pill. */
 /* accent-ink, not accent: on the grouped grey background the lighter blue
    falls under 4.5:1. */
-.section-head .btn:not(.primary),.page-head .btn:not(.primary){background:transparent;color:var(--accent-ink);padding-inline:6px}
+.section-head .btn:not(.primary),.page-head .btn:not(.primary){background:transparent;color:var(--accent-ink);padding-inline:10px}
 .section-head .btn:not(.primary):hover,.page-head .btn:not(.primary):hover{background:var(--accent-soft)}
 .doc-actions .btn.small:hover,.doc-actions .btn.small:focus-visible{background:var(--accent-soft)}
-.btn-new-desktop{display:none}
+.btn-new{flex:none}
+/* phone: a round "+" in the top bar's trailing corner, iOS navigation-bar style */
+@media (max-width:899px){
+  .btn-new{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
+  .btn-new .btn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .btn-new svg{width:20px;height:20px}
+}
 .btn[aria-busy="true"],.iconbtn[aria-busy="true"]{opacity:.6;pointer-events:none}
 .btn[aria-busy="true"]::after{content:"";width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite}
 /* An icon button has no room beside its glyph, so the spinner replaces it. */
@@ -134,7 +164,7 @@ input,textarea{caret-color:var(--accent)}
 
 /* month stepper: the list is one month at a time, paged like a calendar */
 .monthnav{display:flex;align-items:center;gap:4px}
-.monthnav .iconbtn{color:var(--accent);min-width:44px;min-height:44px}
+.monthnav .iconbtn{color:var(--accent-ink);min-width:44px;min-height:44px}
 .monthnav-title{flex:1;min-width:0;text-align:center;line-height:1.25}
 .monthnav-title strong{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em}
 .monthnav-title span{font-size:13px;color:var(--ink-2)}
@@ -143,7 +173,7 @@ input,textarea{caret-color:var(--accent)}
 /* month grid. Phone: a number and a dot per appointment. Desktop (.cal-wide):
    a taller cell that names each appointment. */
 .cal-wd,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.cal-wd{font-size:12px;color:var(--ink-2);text-align:center;margin-bottom:4px}
+.cal-wd{font-size:13px;color:var(--ink-2);text-align:center;margin-bottom:4px}
 .cal-day{border:0;background:transparent;border-radius:var(--r-sm);min-height:44px;min-width:0;padding:0;
   display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;color:var(--ink);
   transition:background .2s,color .2s,transform .2s}
@@ -151,7 +181,7 @@ input,textarea{caret-color:var(--accent)}
 .cal-day .n{line-height:1.1}
 .cal-day .dots{font-size:10px;line-height:7px;height:7px;letter-spacing:1px}
 .cal-day .ev{display:none}
-.cal-day.past{color:#6E6E73}
+.cal-day.past{color:var(--ink-past)}
 .cal-day.has{background:var(--spec-tint);color:var(--spec-ink);font-weight:700}
 .cal-day.has.past{background:var(--paper-2);color:var(--ink-2)}
 /* today: the number sits in a filled disc, the one solid mark in the grid; the
@@ -167,7 +197,7 @@ input,textarea{caret-color:var(--accent)}
 
 .summary-cal{background:var(--sheet);border-radius:var(--r);padding:16px 20px 20px}
 .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
-.cal-head h2{font-size:24px;font-weight:700;letter-spacing:-.015em;margin-inline-start:8px}
+.cal-head h2{font-size:28px;font-weight:700;letter-spacing:-.015em;margin-inline-start:8px}
 .cal-count{font-size:14px;color:var(--ink-2)}
 .cal-head .btn{margin-inline-start:auto}
 .cal-step{border:0;background:var(--paper-2);width:40px;height:40px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--ink);transition:background .2s,transform .2s}
@@ -188,8 +218,8 @@ input,textarea{caret-color:var(--accent)}
    specialty melts into it and reads as a label, a different one keeps its own */
 .cal-wide .cal-day .ev{display:block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;
   background:var(--spec-tint);color:var(--spec-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal-wide .cal-day.past{color:#6E6E73}
-.cal-wide .cal-day.past .ev{background:rgba(118,118,128,.16);color:#48484A}
+.cal-wide .cal-day.past{color:var(--ink-past)}
+.cal-wide .cal-day.past .ev{background:rgba(118,118,128,.16);color:var(--ink-past-2)}
 .cal-wide .cal-day[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 2px var(--accent)}
 
 .search{display:flex;align-items:center;gap:8px;background:var(--paper-2);border:0;border-radius:var(--r-sm);padding:9px 12px;min-height:40px}
@@ -212,25 +242,25 @@ input,textarea{caret-color:var(--accent)}
   background:var(--sheet);border:0;border-radius:var(--r);padding:12px 14px;position:relative;
   transition:transform .35s var(--ease-out),box-shadow .25s,background .2s}
 .card:hover{box-shadow:var(--shadow-1)}
-.card:active{transform:scale(.985);transition-duration:.08s;background:#F7F7FA}
+.card:active{transform:scale(.985);transition-duration:.08s;background:var(--pressed)}
 .card[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
 .card.past .title,.card.past .row1 .time{color:var(--ink-2)}
 .card.past .meta{color:var(--ink-3)}
 .card.past .count.has-missing{color:var(--warn)}
 .card.past .date-block{background:var(--paper-2);color:var(--ink-2)}
 .card.today{background:var(--spec-tint)}
-.card.today .date-block{background:var(--spec-ink);color:#fff}
-.card.today .date-block .wd{color:rgba(255,255,255,.78)}
+.card.today .date-block{background:var(--spec-ink);color:var(--sheet)}
+.card.today .date-block .wd{color:inherit;opacity:.8}
 
 .date-block{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:var(--r-sm);padding:6px 4px;min-height:60px;
   background:var(--spec-tint);color:var(--spec-ink)}
 .date-block .day{font-size:26px;font-weight:700;line-height:1;letter-spacing:-.02em}
 .date-block .wd{font-size:11px;color:inherit;opacity:.8;margin-top:4px}
 .card-body{min-width:0}
-.card .row1{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+.card .row1{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink-2)}
 .card .row1 .time{font-weight:600;color:var(--ink)}
-.card .title{font-size:16px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.005em}
-.card .meta{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .title{font-size:17px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.005em}
+.card .meta{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--ink-2);margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .meta svg{flex:0 0 auto;color:var(--ink-3)}
 .card .chev{color:var(--ink-3)}
 .pill{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
@@ -249,7 +279,7 @@ input,textarea{caret-color:var(--accent)}
 /* ---------- detail ---------- */
 .detail-panel{position:fixed;inset:0;z-index:30;background:var(--paper);transform:translateX(-100%);transition:transform .32s var(--ease-out);overflow-y:auto;visibility:hidden}
 .detail-panel.open{transform:none;visibility:visible}
-.detail-head{position:sticky;top:0;z-index:2;background:rgba(242,242,247,.78);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:8px;
+.detail-head{position:sticky;top:0;z-index:2;background:var(--bar-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:8px;
   padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .detail-head .grow{flex:1;min-width:0}
 .detail-head .grow > div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -268,7 +298,7 @@ input,textarea{caret-color:var(--accent)}
 /* Armed, not primary: a transient state should not outrank the page's one
    real action. Tint carries the change without shouting it. */
 .iconbtn.is-ready{background:var(--accent-soft);color:var(--accent-ink)}
-.iconbtn.is-ready:hover{background:#D7E7FB}
+.iconbtn.is-ready:hover{background:var(--accent-hover)}
 .iconbtn:disabled{opacity:.45}
 .iconbtn.danger:hover{background:var(--danger-soft)}
 .detail-body{padding:16px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;max-width:760px;margin-inline:auto}
@@ -278,17 +308,17 @@ input,textarea{caret-color:var(--accent)}
 .hero .date-block .day{font-size:36px}
 .hero .date-block .mon{font-size:12px;opacity:.8;margin-top:2px}
 .hero h2{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
-.hero .spec{display:inline-flex;align-items:center;gap:6px;color:var(--spec-ink);font-weight:600;margin-top:4px;font-size:14px}
+.hero .spec{display:inline-flex;align-items:center;gap:6px;color:var(--spec-ink);font-weight:600;margin-top:4px;font-size:15px}
 .hero .spec::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--spec-line)}
 .hero .when{margin-top:8px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;padding:0 16px 16px;font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;padding:0 16px 16px;font-size:16px}
 .kv dt{color:var(--ink-2)}
 .kv dd{margin:0}
 .kv a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rule-strong);display:inline-flex;align-items:center;gap:6px}
 .kv a:hover{text-decoration-color:currentColor}
 .section{padding:14px 16px}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.section-head h3{font-size:15px;font-weight:700}
+.section-head h3{font-size:17px;font-weight:600}
 .section-head h3 span{color:var(--ink-2);font-weight:400;margin-inline-start:6px;font-size:14px}
 
 .doc{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
@@ -304,7 +334,7 @@ input,textarea{caret-color:var(--accent)}
 .doc.failed .doc-icon{background:var(--danger-soft);color:var(--danger)}
 .doc-main{min-width:0}
 .doc-name{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.doc-sub{font-size:12px;color:var(--ink-2);margin-top:1px}
+.doc-sub{font-size:13px;color:var(--ink-2);margin-top:1px}
 .doc-sub.error{color:var(--danger)}
 .doc-actions{display:flex;gap:0}
 .progress{height:4px;background:var(--paper-2);border-radius:2px;overflow:hidden;margin-top:6px}
@@ -317,7 +347,7 @@ input,textarea{caret-color:var(--accent)}
 .notes li .note-main{flex:1;min-width:0}
 .notes li .iconbtn{flex:0 0 auto;padding:6px;min-width:32px;min-height:32px;color:var(--ink-3)}
 .notes li .iconbtn:hover{color:var(--danger)}
-.notes .at{font-size:12px;color:var(--ink-2);margin-top:2px}
+.notes .at{font-size:13px;color:var(--ink-2);margin-top:2px}
 .note-form{display:flex;gap:8px;margin-top:10px}
 .note-form input{flex:1;min-width:0;border:0;border-radius:var(--r-sm);padding:9px 14px;background:var(--paper-2);min-height:40px}
 .note-form input:focus{box-shadow:0 0 0 2px var(--accent);outline:none}
@@ -326,17 +356,17 @@ input,textarea{caret-color:var(--accent)}
 .detail-empty{display:none}
 .summary{display:flex;flex-direction:column}
 
-/* ---------- bottom nav / FAB (mobile) ---------- */
-.bottomnav{position:fixed;inset-inline:0;bottom:0;z-index:25;background:rgba(242,242,247,.78);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-top:1px solid var(--rule);
-  display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
-.bottomnav button{border:0;background:none;padding:10px 0 8px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--ink-2)}
-.bottomnav button[aria-current="page"]{color:var(--accent-ink);font-weight:600}
-.bottomnav button[aria-current="page"] svg{color:var(--accent)}
-.fab{position:fixed;inset-inline-start:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:26;
-  width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-3);display:grid;place-items:center;
-  transition:transform .35s var(--ease-out),background .2s}
-.fab:hover{background:var(--accent-ink)}
-.fab:active{transform:scale(.92);transition-duration:.08s}
+/* ---------- tab bar (mobile) ----------
+   iOS 26: the tab bar floats as a glass capsule above the content instead of a
+   full-width strip, and the selected tab sits on a soft pill of its own. */
+.bottomnav{position:fixed;inset-inline:12px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:25;
+  background:var(--glass-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:.5px solid var(--glass-border);border-radius:999px;box-shadow:inset 0 1px 0 var(--glass-highlight),var(--glass-shadow);
+  display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:4px}
+.bottomnav button{border:0;background:none;border-radius:999px;padding:7px 0 6px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:11px;font-weight:500;color:var(--ink);transition:background .25s var(--ease-out),color .2s}
+.bottomnav button[aria-current="page"]{background:var(--tab-selected);color:var(--accent-ink);font-weight:600}
+.bottomnav button:active{transform:scale(.96);transition-duration:.08s}
 
 /* ---------- timeline view ---------- */
 .tl-wrap{max-width:900px;width:100%;margin-inline:auto}
@@ -345,13 +375,13 @@ input,textarea{caret-color:var(--accent)}
 .tl-head{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px}
 .tl-head > div:first-child{flex:1;min-width:0}
 .tl-print-note{display:none}
-.tl-head h2{font-size:24px;letter-spacing:-.015em}
-.tl-head p{margin:2px 0 0;color:var(--ink-2);font-size:14px}
+.tl-head h2{font-size:34px;font-weight:700;line-height:1.15;letter-spacing:-.02em}
+.tl-head p{margin:2px 0 0;color:var(--ink-2);font-size:15px}
 .tl-tools{flex:none;display:flex;align-items:center;gap:8px}
 .seg{display:flex;gap:2px;background:var(--paper-2);border-radius:9px;padding:2px}
 .seg button{border:0;background:transparent;border-radius:7px;padding:0 12px;min-height:36px;font-size:14px;color:var(--ink);white-space:nowrap;
   transition:background .2s,box-shadow .2s}
-.seg button[aria-pressed="true"]{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
+.seg button[aria-pressed="true"]{background:var(--seg-selected);font-weight:600;box-shadow:var(--shadow-2)}
 /* specialty filter: one button that opens a checklist, so nine specialties
    never have to fit on a line and several can be ticked at once */
 .tl-filter{position:relative}
@@ -363,7 +393,7 @@ input,textarea{caret-color:var(--accent)}
    not push the sort and print controls sideways */
 .tl-filter summary{width:168px}
 .tl-filter summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:start}
-.tl-filter summary:hover{background:#FAFAFC}
+.tl-filter summary:hover{background:var(--hover-surface)}
 .tl-filter summary:active{transform:scale(.97);transition-duration:.08s}
 .tl-filter summary .chev{color:var(--ink-3);transition:transform .25s var(--ease-out)}
 .tl-filter[open] summary .chev{transform:rotate(180deg)}
@@ -399,7 +429,7 @@ input,textarea{caret-color:var(--accent)}
 .tl-rail{position:relative;display:flex;justify-content:center}
 .tl-rail::before{content:"";width:2px;background:var(--rule-strong)}
 /* a long stay widens the rail into a band for as long as it lasted */
-.tl-row.in-period .tl-rail::before{width:10px;background:hsl(28 92% 84%)}
+.tl-row.in-period .tl-rail::before{width:10px;background:var(--period-band)}
 .tl-dot{position:absolute;top:38px;width:14px;height:14px;border-radius:50%;background:var(--spec-line);box-shadow:0 0 0 3px var(--paper)}
 .tl-card{margin:4px 0}
 .tl-docs{display:inline-flex;flex:none}
@@ -407,14 +437,15 @@ input,textarea{caret-color:var(--accent)}
 .tl-month-head h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
 .tl-month-head span{font-size:13px;color:var(--ink-2)}
 .tl-month-head small{font-size:13px;color:var(--ink-2);margin-inline-start:auto}
-.tl-period{margin:4px 0;background:hsl(28 92% 90%);color:hsl(28 80% 22%);border-radius:var(--r-sm);padding:8px 12px;font-size:14px;font-weight:600}
+.tl-period{margin:4px 0;background:var(--period-bg);color:var(--period-ink);border-radius:var(--r-sm);padding:8px 12px;font-size:14px;font-weight:600}
 
 /* ---------- medications view ---------- */
 /* hidden until the backend is known to carry the medication schedule */
 .app:not([data-meds="on"]) [data-nav="meds"]{display:none}
 .app:not([data-meds="on"]) .bottomnav{grid-template-columns:repeat(3,1fr)}
-/* "new appointment" has no business on the medication screen */
-.app[data-view="meds"] .fab,.app[data-view="meds"] .btn-new-desktop{display:none}
+/* "new appointment" belongs to the appointment screens only: medications and
+   general documents carry their own primary action on the page */
+.app[data-view="meds"] .btn-new,.app[data-view="docs"] .btn-new{display:none}
 .meds-wrap{max-width:1000px;width:100%;margin-inline:auto}
 .meds-table{background:var(--sheet);border-radius:var(--r);overflow:hidden}
 .meds-row{display:grid;grid-template-columns:92px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 48px;align-items:center;min-height:60px;
@@ -422,26 +453,26 @@ input,textarea{caret-color:var(--accent)}
 /* a heavier rule where the hour changes: the eye finds "what do I take now" */
 .meds-row.new-group{border-top:2px solid var(--rule-strong)}
 .meds-row > span{padding:8px 14px;min-width:0}
-.meds-th{min-height:40px;border-top:0;background:#E8EEF4;font-size:13px;font-weight:600;color:var(--ink-2)}
+.meds-th{min-height:40px;border-top:0;background:var(--table-head);font-size:13px;font-weight:600;color:var(--ink-2)}
 .meds-th > span:first-child{text-align:center}
-.meds-when{align-self:stretch;display:flex;align-items:center;justify-content:center;background:#E8EEF4;font-size:18px;font-weight:700;padding-inline:6px!important;text-align:center}
+.meds-when{align-self:stretch;display:flex;align-items:center;justify-content:center;background:var(--table-head);font-size:18px;font-weight:700;padding-inline:6px!important;text-align:center}
 .meds-row > .meds-actions{display:flex;align-items:center;justify-content:flex-end;padding:0 4px;min-width:48px}
 .meds-name-line{display:flex;align-items:center;gap:6px;min-width:0}
-.meds-name b{font-size:16px;font-weight:700;min-width:0}
+.meds-name b{font-size:17px;font-weight:700;min-width:0}
 /* sits beside the name it belongs to; opens the photos, not the form */
 .meds-cam{flex:none;border:0;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;width:32px;height:32px;display:grid;place-items:center;
   transition:background .2s,transform .2s}
-.meds-cam:hover{background:#D7E7FB}
+.meds-cam:hover{background:var(--accent-hover)}
 .meds-cam:active{transform:scale(.94);transition-duration:.08s}
 .meds-cam svg{width:17px;height:17px}
 .meds-name small{display:block;font-size:11px;color:var(--ink-2);text-align:right;letter-spacing:.02em}
 .meds-amount{font-weight:600}
 .meds-purpose{color:var(--ink-2)}
-.meds-week{background:#E8EEF4;padding:10px 14px;font-weight:700;border-top:2px solid var(--rule-strong)}
+.meds-week{background:var(--table-head);padding:10px 14px;font-weight:700;border-top:2px solid var(--rule-strong)}
 .meds-week ~ .meds-row .meds-when{font-size:15px}
 .meds-notes{background:var(--sheet);border-radius:var(--r);padding:12px 16px 14px;margin-top:16px}
 .meds-notes-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.meds-notes-head h3{font-size:15px;font-weight:700}
+.meds-notes-head h3{font-size:17px;font-weight:600}
 .meds-notes p{margin:4px 0 0;color:var(--ink-2)}
 .meds-notes .meds-notes-empty{color:var(--ink-2);font-size:14px}
 .freq{border:0;margin:0;padding:0;min-width:0}
@@ -449,7 +480,7 @@ input,textarea{caret-color:var(--accent)}
 .freq .seg label{flex:1;display:flex;position:relative}
 .freq .seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .freq .seg span{flex:1;display:grid;place-items:center;min-height:40px;border-radius:7px;font-size:14px;transition:background .2s,box-shadow .2s}
-.freq .seg input:checked + span{background:var(--sheet);font-weight:600;box-shadow:var(--shadow-2)}
+.freq .seg input:checked + span{background:var(--seg-selected);font-weight:600;box-shadow:var(--shadow-2)}
 .freq .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 .field-label{font-size:12px;color:var(--ink-2);letter-spacing:.02em}
 /* Hours sit side by side as chips, not one per row: with the photos beside
@@ -465,12 +496,12 @@ input,textarea{caret-color:var(--accent)}
 .field .med-time:only-child input{padding-inline-end:12px}
 .med-time-add{flex:none;border:0;background:var(--accent-soft);color:var(--accent-ink);width:44px;height:44px;border-radius:var(--r-sm);display:grid;place-items:center;
   transition:background .2s,transform .2s}
-.med-time-add:hover{background:#D7E7FB}
+.med-time-add:hover{background:var(--accent-hover)}
 .med-time-add:active{transform:scale(.94);transition-duration:.08s}
 .med-photo{position:relative;margin:0;flex:none;width:72px;height:72px;border-radius:var(--r-sm);overflow:hidden;background:var(--paper-2)}
 .med-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .med-photo img:not([src]){visibility:hidden}
-.med-photo .iconbtn{position:absolute;top:2px;inset-inline-end:2px;background:rgba(255,255,255,.92);min-width:32px;min-height:32px;padding:6px}
+.med-photo .iconbtn{position:absolute;top:2px;inset-inline-end:2px;background:var(--chip-on-photo);min-width:32px;min-height:32px;padding:6px}
 .med-photo .iconbtn svg{width:18px;height:18px}
 .med-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
 .med-photo-actions[hidden]{display:none}
@@ -516,8 +547,8 @@ input,textarea{caret-color:var(--accent)}
 /* ---------- docs view ---------- */
 .docs-wrap{max-width:900px;margin-inline:auto}
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-.page-head h2{font-size:24px;letter-spacing:-.015em}
-.page-head p{margin:2px 0 0;color:var(--ink-2);font-size:14px}
+.page-head h2{font-size:34px;font-weight:700;line-height:1.15;letter-spacing:-.02em}
+.page-head p{margin:2px 0 0;color:var(--ink-2);font-size:15px}
 .docs-list{padding:4px 16px}
 
 /* ---------- gate ---------- */
@@ -562,7 +593,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
    them back onto the same rhythm as a plain input. */
 .field input[type="date"],.field input[type="time"]{max-width:100%;
   -webkit-appearance:none;appearance:none;height:44px;min-height:44px;
-  font-family:inherit;font-size:15px;line-height:1.2}
+  font-family:inherit;font-size:17px;line-height:1.2}
 .field input[type="date"]::-webkit-date-and-time-value,
 .field input[type="time"]::-webkit-date-and-time-value{text-align:start;margin:0;padding:0}
 .field input[type="date"]::-webkit-datetime-edit,
@@ -616,7 +647,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .confirm p{margin:0;color:var(--ink-2)}
 
 .toast{position:fixed;inset-inline:0;bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;z-index:50;pointer-events:none;padding-inline:16px}
-.toast span{background:rgba(28,28,30,.92);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transform:translateY(8px);transition:.3s var(--ease-out);box-shadow:var(--shadow-3);max-width:100%}
+.toast span{background:var(--toast-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transform:translateY(8px);transition:.3s var(--ease-out);box-shadow:var(--shadow-3);max-width:100%}
 .toast.show span{opacity:1;transform:none}
 
 /* ---------- desktop ---------- */
@@ -624,8 +655,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .app{height:100%}
   .main{padding-block:20px;padding-inline:24px;display:flex;flex-direction:column}
   .view{flex:1;min-height:0;display:flex;flex-direction:column}
-  .nav-desktop,.btn-new-desktop{display:inline-flex}
-  .bottomnav,.fab{display:none}
+  .nav-desktop{display:inline-flex}
+  .bottomnav{display:none}
   .layout{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:20px;flex:1;min-height:0;max-width:1440px;width:100%;margin-inline:auto}
   .list-col{display:flex;flex-direction:column;min-height:0}
   .cal-compact{display:none}
@@ -659,19 +690,27 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 @media screen and (max-width:700px){
   .tl-head{flex-direction:column;align-items:stretch}
   .tl-tools{flex-wrap:wrap}
+  /* medications: the two print actions share one row at equal width, and the
+     primary "add" spans the row beneath, right above the list it adds to —
+     instead of three capsules wrapping into two ragged rows */
+  .meds-wrap .tl-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .meds-wrap .tl-tools .btn{min-width:0;padding-inline:8px;gap:6px;font-size:15px;white-space:nowrap}
+  .meds-wrap .tl-tools .btn .lbl{overflow:hidden;text-overflow:ellipsis}
+  .meds-wrap #medsAdd{grid-column:1 / -1;font-size:17px}
 }
 @media (max-width:899px){
   .detail-empty{display:none}
 }
 @media (prefers-reduced-transparency:reduce){
   .topbar,.bottomnav,.detail-head,.toast span{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper)}
+  .bottomnav{background:var(--sheet);border-color:var(--rule-strong)}
   .toast span{background:var(--ink)}
 }
 @media (prefers-contrast:more){
   .card,.panel,.summary-cal{box-shadow:inset 0 0 0 1px var(--rule-strong)}
 }
 @media (prefers-reduced-motion:reduce){
-  .detail-panel,.toast span,.progress i,.btn,.card,.fab,.cal-day{transition:none}
+  .detail-panel,.toast span,.progress i,.btn,.card,.cal-day,.bottomnav button{transition:none}
   .skeleton i,.btn[aria-busy="true"]::after,.iconbtn[aria-busy="true"]::after{animation:none}
 }
 
@@ -682,7 +721,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   /* the plain schedule: only the drawn page, already shrunk to one sheet */
   body.print-onepage .meds-wrap > *{display:none!important}
   body.print-onepage .meds-wrap > .meds-onepage{display:block!important;width:100%;height:auto;max-height:269mm;object-fit:contain}
-  .topbar,.bottomnav,.fab,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
+  .topbar,.bottomnav,.tl-tools,.tl-side,.toast,.banner,.chev,dialog,
   .meds-actions,.meds-cam,#medsNotesEdit,.meds-notes-empty{display:none!important}
   html,body,.app,.main,.view{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}
   .view[hidden]{display:none!important}

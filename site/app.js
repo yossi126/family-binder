@@ -248,7 +248,7 @@
       (byDay[a.date] = byDay[a.date] || []).push(a);
     });
     var html = '<div class="cal-wd" aria-hidden="true">' +
-      DAYS.map(function (name) { return '<span><i>' + name.charAt(0) + '׳</i><b>' + name + '</b></span>'; }).join('') +
+      DAYS.map(function (name, i) { return '<span><i>' + 'אבגדהוש'.charAt(i) + '׳</i><b>' + name + '</b></span>'; }).join('') +
       '</div><div class="cal-grid">';
     for (var i = 0; i < first.getDay(); i++) html += '<span></span>';
     for (var d = 1; d <= days; d++) {
@@ -1837,8 +1837,7 @@
       if (specSel.value === SPEC_OTHER) $('#fSpecOther').focus();
     });
 
-    $('#fab').addEventListener('click', function () { openForm(null); });
-    $('#btnNewDesktop').addEventListener('click', function () { openForm(null); });
+    $('#btnNew').addEventListener('click', function () { openForm(null); });
 
     el.form.addEventListener('submit', function (e) {
       e.preventDefault();
