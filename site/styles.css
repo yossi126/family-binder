@@ -1124,3 +1124,46 @@ dialog .form .med-remove{align-self:stretch}
 dialog .form .med-remove .btn{width:100%;min-height:50px;border-radius:var(--r);background:var(--sheet);
   color:var(--danger);font-size:17px;font-weight:400;box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
 dialog .form .med-remove .btn:hover{background:var(--danger-soft)}
+
+/* ---------- buttons: rounded rectangles with depth ----------
+   Pills read dated; a 10-12px corner matches the grouped forms and cards.
+   The primary is lit from above (inner highlight) and sits on a soft blue
+   shadow; secondary actions are white with a hairline ring instead of a
+   pale-blue tint. Borders stay transparent so forced-colors still draws an edge. */
+:root{
+  --btn-r:10px; --btn-icon-r:12px;
+  --btn-lift:inset 0 1px 0 rgba(255,255,255,.2),0 1px 2px rgba(0,60,140,.4),0 2px 6px -2px rgba(0,60,140,.35);
+  --btn-ring:0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.08);
+}
+.btn{border-radius:var(--btn-r);background:var(--sheet);color:var(--accent-ink);box-shadow:var(--btn-ring);
+  padding:0 16px;transition:background .2s,color .2s,box-shadow .2s,transform .35s var(--ease-out),opacity .2s}
+.btn:hover{background:var(--sheet)}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);box-shadow:var(--btn-lift)}
+.btn.primary:hover{background:var(--accent);border-color:transparent}
+.btn.danger{background:var(--danger);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(140,0,10,.4)}
+.btn.danger:hover{background:var(--danger);color:#fff}
+.btn.ghost,.doc-actions .btn.small,
+.section-head .btn:not(.primary),.page-head .btn:not(.primary){box-shadow:none}
+.btn.small{min-height:36px;padding:0 12px;border-radius:9px}
+@media (hover:hover){
+  .btn:not(.primary):not(.danger):not(.ghost):hover{background:var(--pressed)}
+  .btn.primary:hover{background:var(--accent-ink)}
+  .btn.danger:hover{background:#B80012}
+}
+.btn:active{transform:scale(.97);transition-duration:.08s}
+.btn.primary:active{box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
+
+/* icon buttons: rounded squares, same two finishes */
+.round-btn{border-radius:var(--btn-icon-r);background:var(--sheet);color:var(--ink);border:1px solid transparent;box-shadow:var(--btn-ring)}
+.round-btn.primary{background:var(--accent);color:var(--on-accent);box-shadow:var(--btn-lift)}
+@media (hover:hover){
+  .round-btn:hover{background:var(--pressed)}
+  .round-btn.primary:hover{background:var(--accent-ink)}
+}
+.round-btn.is-ready{border-radius:var(--btn-icon-r);box-shadow:var(--btn-lift)}
+@media (max-width:899px){
+  /* padding 0: the generic .btn inline padding squeezed the glyph to a dot */
+  .btn-new,.btn-new-inline{border-radius:var(--btn-icon-r);padding:0}
+  .btn-new-inline svg{width:22px;height:22px;flex:none}
+}
+.med-time-add{border-radius:var(--btn-icon-r)}
