@@ -73,7 +73,8 @@
 
 *{box-sizing:border-box}
 html,body{height:100%}
-html{scrollbar-color:var(--rule-strong) transparent}
+/* no double-tap zoom (it fired on quick repeated taps); pinch zoom stays */
+html{scrollbar-color:var(--rule-strong) transparent;touch-action:manipulation}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:17px;line-height:1.4;direction:rtl;
   -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
