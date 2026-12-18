@@ -1418,6 +1418,9 @@
     });
   }
 
+  /** Vaccines stand apart from the routine treatments: they get their own colour. */
+  function petIsVaccine(it) { return /חיסון/.test(it.name || ''); }
+
   function petDueText(s) {
     if (s.days === null) return '';
     if (s.days < 0) return 'עבר לפני ' + (-s.days === 1 ? 'יום' : -s.days + ' ימים');
@@ -1457,7 +1460,7 @@
     var status = petStatus();
     el.petStatus.innerHTML = '<div class="section-head"><h3>מתי הטיפול הבא</h3></div>' + (status.length
       ? '<ul class="pet-due">' + status.map(function (s) {
-          return '<li class="' + petDueClass(s) + '">' +
+          return '<li class="' + petDueClass(s) + (petIsVaccine(s.c) ? ' vaccine' : '') + '">' +
             '<div class="pet-due-main"><b>' + esc(s.c.name) + '</b>' +
             '<span>' + (s.last ? 'אחרון ' + fmtShort(s.last) : 'עוד לא נרשם') +
             (s.c.months ? ' · כל ' + monthsText(s.c.months) : '') + '</span></div>' +
@@ -1499,7 +1502,7 @@
       }
       var d = parseISO(v.date);
       var est = Number(v.cost) ? 0 : petEstimate(v.items);
-      html += '<button type="button" class="card pet-visit" data-visit="' + esc(v.id) + '">' +
+      html += '<button type="button" class="card pet-visit' + (v.items.some(petIsVaccine) ? ' vaccine' : '') + '" data-visit="' + esc(v.id) + '">' +
         '<span class="date-block"><span class="day">' + d.getDate() + '</span><span class="wd">' + MONTHS[d.getMonth()] + '</span></span>' +
         '<span class="card-body"><span class="pet-items">' + v.items.map(petChip).join(', ') + '</span>' +
         (v.note ? '<span class="meta">' + esc(v.note) + '</span>' : '') + '</span>' +
@@ -1660,6 +1663,7 @@
         el.dlgPet.close();
         toast(payload.id ? 'הביקור עודכן' : 'הביקור נשמר');
         renderAll();
+        flash('[data-visit="' + CSS.escape(res.visit.id) + '"]');
       }, handleErr));
     });
     $('#btnPetDelete').addEventListener('click', function () {
@@ -1669,9 +1673,11 @@
       el.dlgPet.close();
       askConfirm('למחוק את הביקור?', 'הביקור מ-' + fmtDate(v.date) + ' יימחק מהיומן. מסמכים שהועלו לא נמחקים.', function () {
         return api.deletePetVisit(id).then(function () {
-          state.pet.visits = state.pet.visits.filter(function (x) { return x.id !== id; });
-          toast('הביקור נמחק');
-          renderAll();
+          collapse('[data-visit="' + CSS.escape(id) + '"]', function () {
+            state.pet.visits = state.pet.visits.filter(function (x) { return x.id !== id; });
+            toast('הביקור נמחק');
+            renderAll();
+          });
         });
       });
     });
@@ -1935,6 +1941,93 @@
     if (state.view === 'insurance') renderInsurance();
   }
 
+  // ---------------------------------------------------------------- motion
+
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var wideScreen = window.matchMedia('(min-width: 900px)');
+
+  /**
+   * Where a screen sits: 0 for a tab, 1 for a page reached from "more", 2 for
+   * a page inside that. On a wide screen pet and insurance are tabs of their own.
+   */
+  function screenInfo() {
+    var v = state.view;
+    var depth = 0;
+    if (v === 'docs') depth = !wideScreen.matches && state.pet ? 1 : 0;
+    if (v === 'pet') depth = (wideScreen.matches ? 0 : 1) + (state.petDocs ? 1 : 0);
+    if (v === 'insurance') depth = (wideScreen.matches ? 0 : 1) + (state.insItem ? 1 : 0);
+    return { v: v, depth: depth, key: v + depth + (state.insItem || '') };
+  }
+
+  /** Restarts a CSS animation class on a node, and clears it when done. */
+  function playClass(n, cls) {
+    if (!n) return;
+    n.classList.remove('page-push', 'page-pop', 'page-fade', 'just-saved');
+    void n.offsetWidth;
+    n.classList.add(cls);
+    n.addEventListener('animationend', function () { n.classList.remove(cls); }, { once: true });
+  }
+
+  /**
+   * Going deeper slides the page in from the reading end, going back slides it
+   * from the other side, and switching tabs only crossfades: tabs are peers.
+   */
+  function animateScreen(prev) {
+    if (!prev || state.selected) return;
+    var next = screenInfo();
+    if (next.key === prev.key) return;
+    // a slide only between a page and its own parent; a tab tap from anywhere crossfades
+    var push = next.depth === prev.depth + 1 && (next.v === prev.v || prev.v === 'more');
+    var pop = prev.depth === next.depth + 1 && (prev.v === next.v || next.v === 'more');
+    playClass($('#view-' + next.v), push ? 'page-push' : pop ? 'page-pop' : 'page-fade');
+  }
+
+  /** A saved row glows once, so the eye finds what just changed. */
+  function flash(sel) {
+    requestAnimationFrame(function () { playClass(document.querySelector(sel), 'just-saved'); });
+  }
+
+  /** A deleted row folds away before the list closes the gap. */
+  function collapse(sel, then) {
+    var n = document.querySelector(sel);
+    if (!n || reducedMotion.matches || !n.animate) { then(); return; }
+    var cs = getComputedStyle(n);
+    n.style.overflow = 'hidden';
+    n.animate([
+      { height: n.offsetHeight + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: 1, transform: 'scale(1)' },
+      { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'scale(.97)' }
+    ], { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }).finished.then(then, then);
+  }
+
+  /**
+   * Every dialog rises in through CSS; closing waits for the exit animation.
+   * close() and showModal() are wrapped so every existing call site, and the
+   * Escape key, get the exit without knowing about it.
+   */
+  function wireDialogMotion() {
+    document.querySelectorAll('dialog').forEach(function (d) {
+      var nativeClose = d.close.bind(d);
+      var nativeShow = d.showModal.bind(d);
+      var timer = 0;
+      function finish(v) {
+        clearTimeout(timer);
+        timer = 0;
+        d.classList.remove('closing');
+        nativeClose(v);
+      }
+      d.close = function (v) {
+        if (!d.open || timer) return;
+        d.classList.add('closing');
+        timer = setTimeout(function () { finish(v); }, reducedMotion.matches ? 120 : 200);
+      };
+      d.showModal = function () {
+        if (timer) finish();
+        nativeShow();
+      };
+      d.addEventListener('cancel', function (e) { e.preventDefault(); d.close(); });
+    });
+  }
+
   // ---------------------------------------------------------------- routing
 
   /**
@@ -1942,6 +2035,7 @@
    * closes the detail panel instead of leaving the site.
    */
   function applyHash() {
+    var prev = state.view ? screenInfo() : null;
     var h = location.hash || '';
     var m = h.match(/^#\/appt\/(.+)$/);
     if (m) {
@@ -1983,6 +2077,7 @@
       showView('appts', true);
     }
     renderAll();
+    animateScreen(prev);
     if (state.view === 'timeline' && state.tlScroll) {
       el.viewTimeline.scrollTop = state.tlScroll.box;
       window.scrollTo(0, state.tlScroll.page);
@@ -2248,6 +2343,7 @@
   // ------------------------------------------------------------------ wiring
 
   function wire() {
+    wireDialogMotion();
     // --- navigation
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2517,9 +2613,11 @@
         case 'delete-note':
           var noteId = btn.dataset.note;
           busy(btn, api.deleteNote(noteId).then(function (res) {
-            state.notes = state.notes.filter(function (n) { return n.id !== noteId; });
-            renderDetail();
-            toast('ההערה נמחקה');
+            collapse('.notes li:has([data-note="' + CSS.escape(noteId) + '"])', function () {
+              state.notes = state.notes.filter(function (n) { return n.id !== noteId; });
+              renderDetail();
+              toast('ההערה נמחקה');
+            });
           }, handleErr));
           break;
       }
@@ -2870,9 +2968,11 @@
         : 'הקובץ יעבור לפח באשפה של דרייב. השתמש בזה רק לקובץ שהועלה בטעות.',
       function () {
         return api.deleteDocument(id).then(function () {
-          state.documents = state.documents.filter(function (x) { return x.id !== id; });
-          toast(missing ? 'הוסר מהרשימה' : 'המסמך נמחק');
-          renderAll();
+          collapse('.doc[data-doc="' + CSS.escape(id) + '"]', function () {
+            state.documents = state.documents.filter(function (x) { return x.id !== id; });
+            toast(missing ? 'הוסר מהרשימה' : 'המסמך נמחק');
+            renderAll();
+          });
         });
       });
   }

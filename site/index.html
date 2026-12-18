@@ -292,18 +292,18 @@
       </button>
     </div>
     <form class="form" id="form">
-      <div class="field full"><label for="fDoctor">רופא/ה או מכון</label><input id="fDoctor" required placeholder="ד״ר לוי / מכון גסטרו"></div>
-      <div class="pair-row full">
-        <div class="field pair"><label for="fSpec">תחום</label><select id="fSpec"><option value="">—</option></select></div>
-        <div class="field pair"><label for="fCompanion">מלווה</label>
+      <div class="group">
+        <div class="field"><label for="fDoctor">רופא/ה או מכון</label><input id="fDoctor" required placeholder="ד״ר לוי"></div>
+        <div class="field"><label for="fSpec">תחום</label><select id="fSpec"><option value="">—</option></select></div>
+        <div class="field" id="fSpecOtherField" hidden><label for="fSpecOther">תחום אחר</label><input id="fSpecOther" placeholder="שם התחום"></div>
+        <div class="field"><label for="fCompanion">מלווה</label>
           <select id="fCompanion"><option value="">—</option><option>אח</option><option>אחות</option><option>אחר</option></select></div>
       </div>
-      <div class="field full" id="fSpecOtherField" hidden><label for="fSpecOther">תחום אחר</label><input id="fSpecOther" placeholder="שם התחום"></div>
-      <div class="pair-row full">
-        <div class="field pair"><label for="fDate">תאריך</label><input id="fDate" type="date" required></div>
-        <div class="field pair"><label for="fTime">שעה</label><input id="fTime" type="time" required></div>
+      <div class="group">
+        <div class="field"><label for="fDate">תאריך</label><input id="fDate" type="date" required></div>
+        <div class="field"><label for="fTime">שעה</label><input id="fTime" type="time" required></div>
+        <div class="field"><label for="fLocation">מקום</label><input id="fLocation" placeholder="בניין, קומה"></div>
       </div>
-      <div class="field full"><label for="fLocation">מקום</label><input id="fLocation" placeholder="בית חולים, בניין 3 קומה 2"></div>
       <div class="form-actions">
         <button type="submit" class="btn primary" id="btnSave">שמור</button>
         <button type="button" class="btn ghost" data-close>ביטול</button>
@@ -321,8 +321,10 @@
       </button>
     </div>
     <form class="form" id="medForm">
-      <div class="field"><label for="mName">שם התרופה</label><input id="mName" required placeholder="שם התרופה והמינון"></div>
-      <div class="field"><label for="mGeneric">שם באנגלית</label><input id="mGeneric" dir="ltr" placeholder="BRAND (GENERIC)"></div>
+      <div class="group">
+        <div class="field"><label for="mName">שם התרופה</label><input id="mName" required placeholder="שם ומינון"></div>
+        <div class="field"><label for="mGeneric">שם באנגלית</label><input id="mGeneric" dir="ltr" placeholder="BRAND (GENERIC)"></div>
+      </div>
       <fieldset class="freq full">
         <legend>כמה פעמים לוקחים</legend>
         <div class="seg">
@@ -330,7 +332,7 @@
           <label><input type="radio" name="mFreq" id="mWeekly"><span>פעם בשבוע</span></label>
         </div>
       </fieldset>
-      <div class="field full" id="mTimesField">
+      <div class="field stack" id="mTimesField">
         <span class="field-label" id="mTimesLabel">באילו שעות</span>
         <div class="med-times-row">
           <div class="med-times" id="mTimes" role="group" aria-labelledby="mTimesLabel"></div>
@@ -339,13 +341,15 @@
           </button>
         </div>
       </div>
-      <div class="field full" id="mDayField" hidden><label for="mDay">באיזה יום בשבוע</label>
-        <select id="mDay"><option>יום ראשון</option><option>יום שני</option><option>יום שלישי</option><option>יום רביעי</option><option>יום חמישי</option><option>יום שישי</option><option>יום שבת</option></select></div>
-      <div class="pair-row full">
-        <div class="field pair"><label for="mAmount">כמה לקחת</label><input id="mAmount" placeholder="טבליה אחת"></div>
-        <div class="field pair"><label for="mPurpose">למה משמשת</label><input id="mPurpose" placeholder="איזון לחץ דם"></div>
+      <div class="group" id="mDayField" hidden>
+        <div class="field"><label for="mDay">באיזה יום</label>
+          <select id="mDay"><option>יום ראשון</option><option>יום שני</option><option>יום שלישי</option><option>יום רביעי</option><option>יום חמישי</option><option>יום שישי</option><option>יום שבת</option></select></div>
       </div>
-      <div class="field full" id="mPhotosField">
+      <div class="group">
+        <div class="field"><label for="mAmount">כמה לקחת</label><input id="mAmount" placeholder="טבליה אחת"></div>
+        <div class="field"><label for="mPurpose">למה משמשת</label><input id="mPurpose" placeholder="איזון לחץ דם"></div>
+      </div>
+      <div class="field stack" id="mPhotosField">
         <span class="field-label">תמונות האריזה</span>
         <div class="med-photos-row">
           <div class="med-photos" id="mPhotos"></div>
@@ -380,13 +384,12 @@
   </dialog>
   <dialog id="dlgMedNotes">
     <div class="dlg-head">
+      <button type="button" class="btn ghost head-cancel" data-close>ביטול</button>
       <h3>הערות לדף</h3>
-      <button type="button" class="iconbtn" data-close aria-label="סגור">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
+      <button type="submit" class="btn primary head-save" form="medNotesForm">שמור</button>
     </div>
     <form class="form" id="medNotesForm">
-      <div class="field full"><label for="mNotes">כל שורה תודפס כהערה נפרדת בתחתית הדף</label><textarea id="mNotes" rows="6"></textarea></div>
+      <div class="field stack"><label for="mNotes">כל שורה תודפס כהערה נפרדת בתחתית הדף</label><textarea id="mNotes" rows="6"></textarea></div>
       <div class="form-actions">
         <button type="submit" class="btn primary" id="btnMedNotesSave">שמור</button>
         <button type="button" class="btn ghost" data-close>ביטול</button>
@@ -401,16 +404,18 @@
       <button type="button" class="iconbtn head-close" data-close aria-label="סגור"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="form" id="petForm">
-      <div class="field full"><label for="pDate">תאריך</label><input id="pDate" type="date" required></div>
-      <fieldset class="field full pet-pick">
+      <div class="group">
+        <div class="field"><label for="pDate">תאריך</label><input id="pDate" type="date" required></div>
+      </div>
+      <fieldset class="field stack pet-pick">
         <legend class="field-label">מה עשו</legend>
         <div id="pItems"></div>
       </fieldset>
-      <div class="pair-row full">
-        <div class="field pair"><label for="pCost">כמה שולם (₪)</label><input id="pCost" type="text" inputmode="decimal" autocomplete="off"></div>
-        <div class="field pair pet-cost-hint"><span class="field-label">לפי המחירון</span><span id="pCostHint">—</span></div>
+      <div class="group">
+        <div class="field"><label for="pCost">כמה שולם (₪)</label><input id="pCost" type="text" inputmode="decimal" autocomplete="off" placeholder="לא חובה"></div>
+        <div class="field pet-cost-hint"><span class="field-label">לפי המחירון</span><span id="pCostHint">—</span></div>
       </div>
-      <div class="field full"><label for="pNote">הערה</label><textarea id="pNote" placeholder="מה הווטרינר אמר, מה לשים לב"></textarea></div>
+      <div class="field stack"><label for="pNote">הערה</label><textarea id="pNote" placeholder="מה הווטרינר אמר, מה לשים לב"></textarea></div>
       <div class="form-actions">
         <button type="submit" class="btn primary" id="btnPetSave">שמור</button>
         <button type="button" class="btn ghost" data-close>ביטול</button>
@@ -427,21 +432,21 @@
       <button type="button" class="iconbtn head-close" data-close aria-label="סגור"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="form" id="insForm">
-      <div class="pair-row full" id="iKindRow">
-        <div class="field pair"><label for="iKind">סוג</label>
+      <div class="group" id="iKindRow">
+        <div class="field"><label for="iKind">סוג</label>
           <select id="iKind">
             <option value="car">ביטוח רכב</option><option value="home">ביטוח דירה</option>
             <option value="pet">ביטוח חיית מחמד</option><option value="care">ביטוח סיעודי</option>
             <option value="license">רישיון רכב</option><option value="other">אחר</option>
           </select></div>
-        <div class="field pair"><label for="iTitle">שם (לא חובה)</label><input id="iTitle" autocomplete="off"></div>
+        <div class="field"><label for="iTitle">שם</label><input id="iTitle" autocomplete="off" placeholder="לא חובה"></div>
       </div>
-      <div class="field full"><label for="iCompany">חברה</label><input id="iCompany" autocomplete="off" placeholder="שם חברת הביטוח"></div>
-      <div class="pair-row full">
-        <div class="field pair"><label for="iStart">מתחיל</label><input id="iStart" type="date" required></div>
-        <div class="field pair"><label for="iEnd">מסתיים</label><input id="iEnd" type="date"></div>
+      <div class="group">
+        <div class="field"><label for="iCompany">חברה</label><input id="iCompany" autocomplete="off" placeholder="חברת הביטוח"></div>
+        <div class="field"><label for="iStart">מתחיל</label><input id="iStart" type="date" required></div>
+        <div class="field"><label for="iEnd">מסתיים</label><input id="iEnd" type="date"></div>
+        <div class="field"><label for="iCost">מחיר לשנה (₪)</label><input id="iCost" inputmode="decimal" autocomplete="off"></div>
       </div>
-      <div class="field full"><label for="iCost">מחיר לשנה (₪)</label><input id="iCost" inputmode="decimal" autocomplete="off"></div>
       <div class="form-actions">
         <button type="submit" class="btn primary" id="btnInsSave">שמור</button>
         <button type="button" class="btn ghost" data-close>ביטול</button>
@@ -458,8 +463,10 @@
       <button type="button" class="iconbtn head-close" data-close aria-label="סגור"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="form" id="petProfileForm">
-      <div class="field full"><label for="ppName">שם</label><input id="ppName" autocomplete="off" placeholder="השם שיופיע בעמוד"></div>
-      <div class="field full">
+      <div class="group">
+        <div class="field"><label for="ppName">שם</label><input id="ppName" autocomplete="off" placeholder="השם שיופיע בעמוד"></div>
+      </div>
+      <div class="field stack">
         <span class="field-label">טיפולים (חודשים ריק = לא חוזר)</span>
         <div class="pp-rows" id="ppRows"></div>
         <button type="button" class="btn ghost small pp-add" id="ppAdd"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> הוספת טיפול</button>

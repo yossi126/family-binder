@@ -646,6 +646,18 @@ dialog{border:0;padding:0;background:var(--sheet);color:var(--ink);border-radius
    `dialog:not([open]){display:none}` and leaves closed dialogs on the page. */
 dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:rgba(0,0,0,.4)}
+/* motion: on a phone the sheet rises from the bottom edge, as an iOS sheet does;
+   on a wide screen it settles in place (below). Exit is shorter than entry. */
+dialog[open]{animation:sheet-in .34s var(--ease-out)}
+dialog[open]::backdrop{animation:fade-in .3s var(--ease-out)}
+dialog.closing{animation:sheet-out .2s cubic-bezier(.4,0,1,1) forwards}
+dialog.closing::backdrop{animation:fade-out .2s ease forwards}
+@keyframes sheet-in{from{transform:translateY(100%)}}
+@keyframes sheet-out{to{transform:translateY(100%)}}
+@keyframes dlg-in{from{opacity:0;transform:scale(.96)}}
+@keyframes dlg-out{to{opacity:0;transform:scale(.97)}}
+@keyframes fade-in{from{opacity:0}}
+@keyframes fade-out{to{opacity:0}}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0;flex:none}
 .dlg-head h3{font-size:18px;font-weight:700}
 /* The header actions belong to the phone's full-screen layout only. */
@@ -760,6 +772,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .docs-wrap .panel{flex:1;min-height:0;overflow-y:auto}
   .toast{bottom:28px}
   dialog{border-radius:var(--r);width:min(560px,92vw);margin:auto}
+  dialog[open]{animation:dlg-in .22s var(--ease-out)}
+  dialog.closing{animation:dlg-out .16s ease forwards}
 }
 @media screen and (max-width:700px){
   .tl-head{flex-direction:column;align-items:stretch}
@@ -890,16 +904,18 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* ---------- pet: treatment log ---------- */
 .pet-wrap > .panel,#petMain > .panel{margin-bottom:14px}
 .pet-status{padding:14px 16px 6px}
-.pet-due li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+.pet-due li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule);--due-soft:var(--accent-soft);--due-ink:var(--accent-ink)}
 .pet-due li:first-child{border-top:0}
 .pet-due-main{min-width:0;display:flex;flex-direction:column}
 .pet-due-main b{font-weight:600}
 .pet-due-main span{font-size:14px;color:var(--ink-2)}
 .pet-due-when{text-align:end;display:flex;flex-direction:column;align-items:flex-end}
-.pet-due-when b{font-size:15px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--paper-2);white-space:nowrap}
+.pet-due-when b{font-size:15px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--due-soft);color:var(--due-ink);white-space:nowrap}
 .pet-due-when span{font-size:13px;color:var(--ink-2);margin-top:2px}
-.pet-due li.soon .pet-due-when b{background:var(--warn-soft);color:var(--warn)}
-.pet-due li.late .pet-due-when b{background:var(--danger-soft);color:var(--danger)}
+/* vaccines: their own green, in the due list and in the history */
+.pet-due li.vaccine.ok{--due-soft:hsl(150 50% 92%);--due-ink:hsl(150 60% 24%)}
+.pet-due li.soon{--due-soft:var(--warn-soft);--due-ink:var(--warn)}
+.pet-due li.late{--due-soft:var(--danger-soft);--due-ink:var(--danger)}
 .pet-docs-empty{padding:4px 0 8px}
 .pet-docs-link{margin-bottom:14px}
 #petDocsPage .panel{padding:4px 0}
@@ -907,7 +923,10 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .pet-year h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
 .pet-year span{font-size:13px;color:var(--ink-2)}
 .pet-visit{grid-template-columns:60px minmax(0,1fr) auto}
-.pet-visit .date-block{background:var(--paper-2);color:var(--ink)}
+/* the pet's own warm hue, shared with its insurance icon: the page reads as hers, not as grey forms */
+.pet-visit .date-block{background:hsl(35 70% 94%);color:hsl(35 60% 30%)}
+.pet-visit.vaccine .date-block{background:hsl(150 50% 92%);color:hsl(150 60% 24%)}
+.pet-visit.vaccine .pet-items{color:hsl(150 60% 24%)}
 .pet-items{display:block;font-size:16px;font-weight:600;line-height:1.45;text-wrap:pretty}
 .pet-item small{font-size:15px;font-weight:400;color:var(--ink-2)}
 .pet-visit .meta{white-space:normal;margin-top:6px}
@@ -992,3 +1011,115 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .sheet-card span{font-size:12px;color:#48484A}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ---------- screen motion ----------
+   Deeper pages enter from the reading end (left in RTL, like the appointment
+   panel), going back enters from the other side, tabs only crossfade. */
+.view.page-push{animation:page-push .32s var(--ease-out)}
+.view.page-pop{animation:page-pop .32s var(--ease-out)}
+.view.page-fade{animation:fade-in .16s ease-out}
+@keyframes page-push{from{opacity:0;transform:translateX(-28px)}}
+@keyframes page-pop{from{opacity:0;transform:translateX(28px)}}
+/* a just-saved row: one soft accent wash that fades back to the card */
+.just-saved{animation:just-saved 1.2s ease-out}
+@keyframes just-saved{from{background-color:var(--accent-soft)}}
+@media (prefers-reduced-motion:reduce){
+  dialog[open],dialog[open]:not(.closing){animation:fade-in .16s ease-out}
+  dialog.closing{animation:fade-out .12s ease forwards}
+  .view.page-push,.view.page-pop{animation:fade-in .16s ease-out}
+}
+
+/* ---------- forms: iOS inset-grouped ----------
+   Every editing dialog reads like iOS Settings: grey ground, white groups
+   with a whisper of shadow, label at the start of the row and the value at
+   its end, hairlines inset from the start edge. Save and cancel are text
+   actions in the header on every screen; the footer pair is gone. */
+dialog:has(.form){background:var(--paper)}
+dialog:has(.form) .dlg-head{background:var(--paper);border-bottom:1px solid var(--rule);
+  padding:0 8px;min-height:52px;gap:8px;position:sticky;top:0;z-index:2}
+dialog:has(.form) .dlg-head h3{position:absolute;inset-inline:0;text-align:center;pointer-events:none;font-size:17px;font-weight:600}
+dialog:has(.form) .head-cancel,dialog:has(.form) .head-save{display:inline-flex;position:relative;z-index:1}
+dialog:has(.form) .head-close{display:none}
+dialog .dlg-head .btn.head-cancel,dialog .dlg-head .btn.head-save{background:none;border:0;min-height:44px;padding:0 10px;
+  border-radius:var(--r-xs);color:var(--accent-ink);font-weight:400;box-shadow:none}
+dialog .dlg-head .btn.head-save{font-weight:600}
+@media (hover:hover){ dialog .dlg-head .btn.head-cancel:hover,dialog .dlg-head .btn.head-save:hover{background:none;opacity:.7} }
+dialog .dlg-head .btn.head-cancel:active,dialog .dlg-head .btn.head-save:active{transform:none;opacity:.45}
+dialog .dlg-head .btn.head-save[aria-busy="true"]{opacity:.6}
+dialog .form .form-actions{display:none}
+
+dialog .form{display:flex;flex-direction:column;gap:22px;padding:20px 16px;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+
+/* a group: one white surface of rows */
+.group{background:var(--sheet);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+.group[hidden]{display:none}
+.group > .field{position:relative;flex-direction:row;align-items:center;gap:12px;min-height:50px;padding:0 16px}
+.group > .field + .field::before{content:"";position:absolute;top:0;inset-inline:16px 0;border-top:1px solid var(--rule)}
+.group > .field[hidden]{display:none}
+.group > .field > label,.group > .field > .field-label{flex:none;max-width:48%;font-size:17px;color:var(--ink);letter-spacing:0}
+.group > .field:focus-within > label{color:var(--accent-ink)}
+.group > .field input,.group > .field select{flex:1;min-width:0;width:auto;background:transparent;border-radius:0;
+  padding:12px 0;min-height:50px;text-align:end;color:var(--ink)}
+.group > .field select{color:var(--ink-2)}
+.group > .field input:focus,.group > .field select:focus{box-shadow:none}
+.group > .field input[type="date"],.group > .field input[type="time"]{height:50px;font-size:17px;flex:0 1 auto;margin-inline-start:auto}
+.group > .field input[type="date"]::-webkit-date-and-time-value,
+.group > .field input[type="time"]::-webkit-date-and-time-value{text-align:end}
+.group > .field select{-webkit-appearance:none;appearance:none;text-align-last:end;cursor:pointer;
+  padding-inline-end:0;padding-inline-start:18px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9l4-4 4 4M16 15l-4 4-4-4'/%3E%3C/svg%3E") no-repeat left center}
+.group > .pet-cost-hint span:last-child{flex:1;min-height:50px;justify-content:flex-end;font-weight:400}
+
+/* a stack: a heading over its own white surface (textarea, chips, photos) */
+.field.stack,.freq{gap:7px}
+.field.stack > label,.field.stack > .field-label,.field.stack > legend,.freq legend{
+  font-size:13px;color:var(--ink-2);letter-spacing:0;padding:0 16px;margin-bottom:0}
+.field.stack textarea{background:var(--sheet);border-radius:var(--r);padding:12px 16px;min-height:96px;
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+.field.stack textarea:focus{box-shadow:0 0 0 2px var(--accent)}
+.freq legend{margin-bottom:7px}
+.freq .seg{background:rgba(118,118,128,.12)}
+
+/* times: chips inside a white surface */
+#mTimesField .med-times-row{background:var(--sheet);border-radius:var(--r);padding:10px 12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+.med-time-add{border-radius:999px;width:40px;height:40px}
+
+/* treatments picked on a visit: rows of one group, not grey pills */
+.pet-pick #pItems{background:var(--sheet);border-radius:var(--r);overflow:hidden;
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+.pet-pick .pet-opt{background:none;border-radius:0;margin:0;padding:0 16px;position:relative}
+.pet-pick .pet-opt + .pet-opt::before{content:"";position:absolute;top:0;inset-inline:16px 0;border-top:1px solid var(--rule)}
+.pet-pick .pet-opt label{min-height:50px;font-size:17px;color:var(--ink);letter-spacing:0}
+.pet-pick .pet-opt label small{font-size:15px}
+.pet-pick .pet-opt .pet-opt-note{background:var(--paper);border-radius:var(--r-sm)}
+
+/* catalog editor: one white surface around the rows */
+#ppRows{background:var(--sheet);border-radius:var(--r);padding:12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+#ppRows:empty{display:none}
+.pp-row input{background:var(--paper)}
+.field.stack .pp-add{margin-inline-start:6px}
+
+/* photos: thumbnails, then the two actions as rows of the same surface */
+#mPhotosField .med-photos-row{display:flex;flex-direction:column;align-items:stretch;gap:0;background:var(--sheet);
+  border-radius:var(--r);overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+#mPhotosField .med-photos{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px}
+#mPhotosField .med-photos:empty{display:none}
+.med-photo{outline:1px solid rgba(0,0,0,.1);outline-offset:-1px}
+#mPhotosField .med-photo-actions{flex-direction:column;gap:0}
+#mPhotosField .med-photo-actions .btn{position:relative;justify-content:flex-start;gap:10px;width:100%;min-height:50px;
+  padding:0 16px;border:0;border-radius:0;background:none;color:var(--accent-ink);font-weight:400}
+#mPhotosField .med-photo-actions .btn + .btn::before,
+#mPhotosField .med-photos:not(:empty) + .med-photo-actions .btn:first-child::before{
+  content:"";position:absolute;top:0;inset-inline:16px 0;border-top:1px solid var(--rule)}
+#mPhotosField .med-photo-actions .btn:hover{background:var(--paper)}
+#mPhotosField .med-photo-actions .btn:active{transform:none;background:var(--pressed)}
+#mPhotosField .med-photo-hint{padding:0 16px}
+
+/* destructive action: its own white row, red and centred, as iOS does */
+dialog .form .med-remove{align-self:stretch}
+dialog .form .med-remove .btn{width:100%;min-height:50px;border-radius:var(--r);background:var(--sheet);
+  color:var(--danger);font-size:17px;font-weight:400;box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 .5px rgba(0,0,0,.03)}
+dialog .form .med-remove .btn:hover{background:var(--danger-soft)}
