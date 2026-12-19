@@ -846,6 +846,30 @@
     }
     return photoUrls[id];
   }
+  /**
+   * Warms the cache while the medication page is already usable, so the first
+   * tap on a camera shows the photo at once. Three at a time: enough to finish
+   * in about the time it takes to read the list, without queueing behind a save.
+   */
+  var photoWarming = false;
+  function preloadMedPhotos() {
+    if (photoWarming || !state.meds || (navigator.connection && navigator.connection.saveData)) return;
+    var ids = [];
+    state.meds.items.forEach(function (m) {
+      (m.photos || []).forEach(function (p) { if (!photoUrls[p.id]) ids.push(p.id); });
+    });
+    if (!ids.length) return;
+    photoWarming = true;
+    var active = 0;
+    (function next() {
+      if (!ids.length) { if (!active) photoWarming = false; return; }
+      while (active < 3 && ids.length) {
+        active++;
+        loadPhoto(ids.shift()).then(done, done);
+      }
+      function done() { active--; next(); }
+    })();
+  }
   function fillPhotos(root) {
     [].slice.call(root.querySelectorAll('img[data-photo-src]')).forEach(function (img) {
       loadPhoto(img.dataset.photoSrc).then(function (url) { img.src = url; }, function () {
@@ -2177,6 +2201,7 @@
     syncTabLens();
     if (!skipRender) renderAll();
     else if (v === 'docs') renderGeneralDocs();
+    if (v === 'meds') setTimeout(preloadMedPhotos, 300);
   }
 
   // ------------------------------------------------------------------ data
@@ -2217,6 +2242,7 @@
       api.store.setCache(data);
       banner('');
       renderAll();
+      if (state.view === 'meds') preloadMedPhotos();
     }, function (err) {
       state.loading = false;
       if (err.code === 'unauthorized') { lock(); throw err; }
